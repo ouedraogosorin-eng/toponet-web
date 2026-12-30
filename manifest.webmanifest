@@ -1,0 +1,26 @@
+{
+  "name": "TopoNet — Les géomètres connectés",
+  "short_name": "TopoNet",
+  "description": "Le réseau social des géomètres et topographes : publications, commentaires, likes et abonnements.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F6F7F2",
+  "theme_color": "#1B5E20",
+  "icons": [
+    {
+      "src": "assets/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+rules_version = '2';
+
+// Règles de sécurité Firestore pour TopoNet.
+// À coller dans : Console Firebase -> Firestore Database -> Règles -> Publier.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profile(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data;
+    }
+
+    function isActive() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && profile(request.auth.uid).statut != 'suspendu';
+    }
+
+    function isAdmin() {
+      return isActive() && profile(request.auth.uid).role == 'administrateur';
+    }
+
+    // Profils des membres
+    match /users/{uid} {
+      allow read: if signedIn();
+
+      // Un nouveau compte ne peut pas s'attribuer le rôle administrateur.
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.role in ['topographe', 'geometre', 'etudiant', 'cabinet']
+        && request.resource.data.statut == 'actif';
+
+      // Chacun modifie son propre profil SANS changer son rôle ni son statut.
+      // Un administrateur peut suspendre / réactiver / promouvoir un membre.
+      allow update: if isActive() && (
+        (request.auth.uid == uid
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.statut == resource.data.statut)
+        || isAdmin()
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // Publications du réseau
+    match /publications/{id} {
+      allow read: if signedIn();
+      allow create: if isActive()
+        && request.resource.data.auteurId == request.auth.uid
+        && request.resource.data.contenu is string
+        && request.resource.data.contenu.size() > 0
+        && request.resource.data.contenu.size() <= 500
+        && request.resource.data.type in ['experience', 'question', 'opportunite', 'annonce'];
+      allow update: if isAdmin();
+      allow delete: if isActive() && (
+        (resource.data.auteurId == request.auth.uid) || isAdmin()
+      );
+    }
+
+    // Commentaires
+    match /commentaires/{id} {
+      allow read: if signedIn();
+      allow create: if isActive()
+        && request.resource.data.auteurId == request.auth.uid
+        && request.resource.data.contenu is string
+        && request.resource.data.contenu.size() > 0
+        && request.resource.data.contenu.size() <= 500;
+      allow update: if false;
+      allow delete: if isActive() && (
+        (resource.data.auteurId == request.auth.uid) || isAdmin()
+      );
+    }
+
+    // "J'aime" : identifiant du document = <publicationId>__<uid>
+    match /likes/{id} {
+      allow read: if signedIn();
+      allow create: if isActive()
+        && request.resource.data.uid == request.auth.uid
+        && id == request.resource.data.postId + '__' + request.auth.uid;
+      allow delete: if isActive() && resource.data.uid == request.auth.uid;
+      allow update: if false;
+    }
+
+    // Abonnements : identifiant du document = <abonneId>__<suiviId>
+    match /abonnements/{id} {
+      allow read: if signedIn();
+      allow create: if isActive()
+        && request.resource.data.abonneId == request.auth.uid
+        && request.resource.data.abonneId != request.resource.data.suiviId
+        && id == request.resource.data.abonneId + '__' + request.resource.data.suiviId;
+      allow delete: if isActive() && resource.data.abonneId == request.auth.uid;
+      allow update: if false;
+    }
+
+    // Annonces officielles : réservées aux administrateurs
+    match /annonces/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Tout le reste est refusé par défaut.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

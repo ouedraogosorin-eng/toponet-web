@@ -1,0 +1,12 @@
+# Dossiers locaux
+node_modules/
+.vercel/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Fichiers sensibles : ne jamais committer de clé privée de service account
+*serviceAccount*.json
+.env
+.env.*
