@@ -183,7 +183,7 @@ Puis committez (sur GitHub : bouton ✏️ sur le fichier → **Commit changes**
 
 > Version autonome : si vous modifiez `assets/js/firebase-config.js`, pensez à relancer `python build_standalone.py` et à renvoyer `TopoNet-Standalone/index.html` ; ou modifiez directement le bloc `TOPONET_FIREBASE_CONFIG` en tête de `index.html`.
 
-**Test rapide sans redéployer** : sur le site, cliquez sur l’icône ⚙ (Paramètres), collez l’objet `firebaseConfig` et cliquez sur **Enregistrer et activer Firestore**. La configuration est stockée dans votre navigateur et le site recharge en mode Firestore (les autres visiteurs restent en démo tant que le bloc `TOPONET_FIREBASE_CONFIG` du fichier déployé n’est pas rempli).
+> La configuration Firebase est lue uniquement dans le fichier déployé : elle n’est jamais affichée ni modifiable depuis l’interface du site. Pour changer de projet Firebase, modifiez le fichier puis redéployez.
 
 > Si vous voyez « Firestore connecté » mais que la connexion échoue, le message d’erreur indique la cause (méthode e-mail non activée, règles refusées, etc.).
 
