@@ -24,7 +24,7 @@ TopoNet-Web/
 │       ├── store.js            Choix Firestore / mode démo
 │       ├── firestore-store.js  Authentification + synchronisation temps réel
 │       ├── local-store.js      Mode démo (données dans le navigateur)
-│       ├── topo.js             Moteur de calcul topographique (cheminements, Bowditch)
+│       ├── topo.js             Moteur de calcul topographique (cheminements Bowditch, nivellement, conversion UTM)
 │       └── utils.js            Fonctions utilitaires
 └── README.md
 ```
@@ -44,6 +44,10 @@ TopoNet-Web/
   - obtenir le **calcul complet** : gisements successifs, dX/dY, fermeture fX/fY, fermeture linéaire, longueur totale, tolérances (min de la tolérance absolue et de longueur / N), rapport de fermeture, conformité et tableau des **stations compensées par la méthode de Bowditch** (proportionnelle aux distances) ;
   - **recalculer** un cheminement (nouveau résultat horodaté, historique conservé) après modification des points.
   - Le moteur (`assets/js/topo.js`) est le portage JavaScript fidèle de `packages/topo_core` (mêmes conventions : X = Est, Y = Nord, gisement depuis le Nord, angles en grades, 400 g = tour complet).
+- **Outils topographiques autonomes** (menu **Outils**, calculs instantanés dans le navigateur, sans enregistrement) :
+  - **Nivellement** : boucle fermée ou cheminement encadré entre deux altitudes connues ; saisie des stations (distance, dénivelé ΔZ), tolérance en cm ; calcul de la longueur totale, de la fermeture altimétrique, de la conformité et du tableau des **altitudes compensées** (correction répartie proportionnellement aux distances).
+  - **Conversion UTM** : coordonnées géographiques WGS84 → UTM, UTM → WGS84 et changement de fuseau entre **UTM 30N** (méridien central −3°, EPSG:32630) et **UTM 31N** (+3°, EPSG:32631), avec projection Transverse Mercator WGS84 (série de Krüger d’ordre 6) ; latitude admise de −80° à 84°.
+  - Ces deux outils reprennent les formules et tolérances de `packages/topo_core` (`nivellement.dart`, `utm.dart`). Ils sont 100 % locaux : aucune donnée n’est envoyée ni stockée.
 - **Deux modes de fonctionnement** :
   - **Mode démo local** (par défaut, sans configuration) : les données restent dans le navigateur (`localStorage`). Pratique pour tester immédiatement, notamment l’espace administrateur.
   - **Mode Firestore** : dès qu’une configuration Firebase est renseignée, les données sont synchronisées en temps réel entre tous les appareils.
@@ -250,7 +254,9 @@ npx cap open android
 
 ## 8. Notes et limites actuelles
 
-- Le site reprend le **réseau social** de TopoNet (publications, commentaires, likes, abonnements, administration) et **l’étape 1 des fonctionnalités topographiques** : projets, points connus (avec vérification croisée) et calcul de cheminements encadrés / fermés avec compensation de Bowditch. Restent dans l’application Flutter pour l’instant : nivellement, conversion UTM à partir de coordonnées géographiques, import CSV/TXT, rapports PDF et sauvegarde/restauration.
+- Le site reprend le **réseau social** de TopoNet (publications, commentaires, likes, abonnements, administration), l’**étape 1 topographique** (projets, points connus avec vérification croisée, cheminements encadrés / fermés avec compensation de Bowditch) et l’**étape 2** (outils autonomes : nivellement compensé, conversion UTM 30N/31N et changement de fuseau). Restent dans l’application Flutter pour l’instant : import CSV/TXT, rapports PDF, carte mondiale et sauvegarde/restauration.
+- Les outils Nivellement et Conversion UTM ne créent aucune collection : leurs calculs restent dans le navigateur et ne nécessitent pas de modifier les règles Firestore.
+- Le nivellement gère un seul cheminement à la fois (pas d’enregistrement dans un projet) et la conversion UTM se limite aux fuseaux 30N et 31N.
 - Les cheminements créés en mode Firestore sont enregistrés et calculés dans le navigateur : le résultat est identique à celui de `topo_core` (mêmes formules et mêmes tolérances), mais la base ne recalcule rien elle-même.
 - En mode Firestore, la suppression d’une publication retire la publication du fil ; ses commentaires et likes éventuels ne sont plus affichés (ils ne sont pas supprimés en cascade côté serveur).
 - Les photos et pièces jointes ne sont pas gérées dans cette version.

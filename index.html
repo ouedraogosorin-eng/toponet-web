@@ -766,6 +766,7 @@ textarea { resize: vertical; min-height: 84px; line-height: 1.5; }
 
 .topo-table { min-width: 860px; }
 .topo-stations { min-width: 1080px; }
+.topo-niv-table { min-width: 620px; }
 .topo-actions { justify-content: flex-end; }
 .topo-verif { display: block; margin-top: 3px; }
 
@@ -1264,7 +1265,266 @@ function calculerCheminement(c) {
   };
 }
 
-return { TOUR_GRADES: TOUR_GRADES, DEMI_TOUR_GRADES: DEMI_TOUR_GRADES, normaliserGrades: normaliserGrades, gradesVersRadians: gradesVersRadians, gisementApres: gisementApres, gisementDeDelta: gisementDeDelta, calculerCheminement: calculerCheminement };
+/**
+ * Nivellement (boucle fermée ou entre deux repères connus) avec répartition
+ * proportionnelle de l'erreur de fermeture aux distances.
+ * Portage fidèle de packages/topo_core/lib/src/nivellement.dart.
+ */
+function calculerNivellement(cfg) {
+  const c = cfg || {};
+  const observations = Array.isArray(c.observations) ? c.observations : [];
+  const boucle = Boolean(c.boucle);
+  const zDepart = Number(c.zDepart);
+  const zArrivee = c.zArrivee === null || c.zArrivee === undefined || c.zArrivee === ''
+    ? null : Number(c.zArrivee);
+  const toleranceM = Number(c.toleranceM ?? 0.02);
+
+  if (!observations.length) {
+    throw new Error('Le nivellement ne contient aucune observation.');
+  }
+  if (!Number.isFinite(toleranceM) || toleranceM <= 0) {
+    throw new Error('La tolérance doit être positive.');
+  }
+  if (!Number.isFinite(zDepart)) {
+    throw new Error('L’altitude de départ doit être un nombre.');
+  }
+  if (!boucle && (zArrivee === null || !Number.isFinite(zArrivee))) {
+    throw new Error('Un nivellement encadré exige une altitude d’arrivée.');
+  }
+
+  const lignes = observations.map((o, i) => {
+    const station = String((o && o.station) || '').trim() || `P${i + 1}`;
+    const distanceM = Number(o && o.distanceM);
+    const deltaZM = Number(o && o.deltaZM);
+    if (!Number.isFinite(distanceM) || distanceM <= 0) {
+      throw new Error(`Distance invalide à la station ${station}.`);
+    }
+    if (!Number.isFinite(deltaZM)) {
+      throw new Error(`Dénivelé invalide à la station ${station}.`);
+    }
+    return { station, distanceM, deltaZM };
+  });
+
+  const sommeDistances = lignes.reduce((s, o) => s + o.distanceM, 0);
+  const zAttendu = boucle ? zDepart : zArrivee;
+  let zCalcule = zDepart;
+  for (const o of lignes) zCalcule += o.deltaZM;
+  const fermetureBrute = zCalcule - zAttendu;
+  const fermetureM = Math.abs(fermetureBrute) < 1e-12 ? 0 : nettoyerNombre(fermetureBrute);
+
+  let z = zDepart;
+  const stations = lignes.map((o) => {
+    const correctionZ = -fermetureBrute * o.distanceM / sommeDistances;
+    z += o.deltaZM + correctionZ;
+    return {
+      station: o.station,
+      distanceM: nettoyerNombre(o.distanceM),
+      deltaZM: nettoyerNombre(o.deltaZM),
+      correctionZ: nettoyerNombre(correctionZ),
+      altitudeCompensee: nettoyerNombre(z),
+    };
+  });
+
+  return {
+    boucle,
+    stations,
+    sommeDistances: nettoyerNombre(sommeDistances),
+    fermetureM,
+    toleranceM: nettoyerNombre(toleranceM),
+    conforme: Math.abs(fermetureM) <= toleranceM + 1e-9,
+    zDepart: nettoyerNombre(zDepart),
+    zArrivee: nettoyerNombre(zAttendu),
+  };
+}
+
+// ------------------------------------------------------------------ UTM
+// Projection Transverse Mercator WGS84 (série de Kruger d'ordre 6, Karney /
+// GeographicLib) pour les fuseaux UTM 30N et 31N. Portage de utm.dart.
+
+const UTM_ZONES = {
+  30: { numero: 30, longitudeCentraleDeg: -3.0, epsg: 32630, label: 'UTM 30N (EPSG:32630)' },
+  31: { numero: 31, longitudeCentraleDeg: 3.0, epsg: 32631, label: 'UTM 31N (EPSG:32631)' },
+};
+
+const UTM_A_ELL = 6378137.0;
+const UTM_F = 1 / 298.257223563;
+const UTM_K0 = 0.9996;
+const UTM_E0 = 500000.0;
+const UTM_N0 = 0.0;
+const UTM_E2 = UTM_F * (2 - UTM_F);
+const UTM_E = Math.sqrt(UTM_E2);
+const UTM_N = UTM_F / (2 - UTM_F);
+const UTM_A = UTM_A_ELL * (
+  1 - UTM_E2 / 4 - (3 * UTM_E2 ** 2) / 64 - (5 * UTM_E2 ** 3) / 256
+  - (175 * UTM_E2 ** 4) / 16384
+);
+
+function sinh(x) {
+  const e = Math.exp(x);
+  return (e - 1 / e) / 2;
+}
+
+function cosh(x) {
+  const e = Math.exp(x);
+  return (e + 1 / e) / 2;
+}
+
+function tanh(x) {
+  if (x > 20) return 1;
+  if (x < -20) return -1;
+  const e = Math.exp(2 * x);
+  return (e - 1) / (e + 1);
+}
+
+function asinh(x) {
+  if (x === 0) return 0;
+  const a = Math.abs(x);
+  const r = Math.log(a + Math.sqrt(a * a + 1));
+  return x < 0 ? -r : r;
+}
+
+function atanh(x) {
+  return 0.5 * Math.log((1 + x) / (1 - x));
+}
+
+function calculerSerie(c) {
+  const resultat = [];
+  let d = UTM_N;
+  let o = 0;
+  for (let l = 1; l <= 6; l += 1) {
+    const m = 6 - l;
+    let p = 0;
+    for (let k = 0; k <= m; k += 1) p = p * UTM_N + c[o + k];
+    resultat.push((d * p) / c[o + m + 1]);
+    o += m + 2;
+    d *= UTM_N;
+  }
+  return resultat;
+}
+
+const UTM_ALPHA = calculerSerie([
+  31564, -66675, 34440, 47250, -100800, 75600, 151200,
+  -1983433, 863232, 748608, -1161216, 524160, 1935360,
+  670412, 406647, -533952, 184464, 725760,
+  6601661, -7732800, 2230245, 7257600,
+  -13675556, 3438171, 7983360,
+  212378941, 319334400,
+]);
+
+const UTM_BETA = calculerSerie([
+  384796, -382725, -6720, 932400, -1612800, 1209600, 2419200,
+  -1118711, 1695744, -1174656, 258048, 80640, 3870720,
+  22276, -16929, -15984, 12852, 362880,
+  -830251, -158400, 197865, 7257600,
+  -435388, 453717, 15966720,
+  20648693, 638668800,
+]);
+
+function resoudreZone(zone) {
+  const num = zone && typeof zone === 'object' ? Number(zone.numero) : Number(zone);
+  const z = UTM_ZONES[num];
+  if (!z) throw new Error('Fuseau UTM non pris en charge (30N ou 31N).');
+  return z;
+}
+
+/** Coordonnées géographiques WGS84 (degrés) -> UTM (x = Est, y = Nord, mètres). */
+function wgs84ToUtm(latitudeDeg, longitudeDeg, zone) {
+  const z = resoudreZone(zone);
+  const lat = Number(latitudeDeg);
+  const lon = Number(longitudeDeg);
+  if (!Number.isFinite(lat) || lat < -80 || lat > 84) {
+    throw new Error('Latitude invalide ou hors domaine UTM (-80° à 84°).');
+  }
+  if (!Number.isFinite(lon) || lon < -180 || lon > 180) {
+    throw new Error('Longitude invalide (-180° à 180°).');
+  }
+  const phi = lat * Math.PI / 180;
+  const lambda = (lon - z.longitudeCentraleDeg) * Math.PI / 180;
+
+  const psi = asinh(Math.tan(phi));
+  const psiPrime = psi - UTM_E * atanh(UTM_E * Math.sin(phi));
+  const tauPrime = sinh(psiPrime);
+  const cosLambda = Math.cos(lambda);
+  const xiPrime = Math.atan2(tauPrime, cosLambda);
+  const etaPrime = asinh(Math.sin(lambda) / hypot(tauPrime, cosLambda));
+
+  let xi = xiPrime;
+  let eta = etaPrime;
+  for (let j = 1; j <= UTM_ALPHA.length; j += 1) {
+    const a = UTM_ALPHA[j - 1];
+    xi += a * Math.sin(2 * j * xiPrime) * cosh(2 * j * etaPrime);
+    eta += a * Math.cos(2 * j * xiPrime) * sinh(2 * j * etaPrime);
+  }
+  return {
+    x: UTM_E0 + UTM_K0 * UTM_A * eta,
+    y: UTM_N0 + UTM_K0 * UTM_A * xi,
+    zone: z.numero,
+    epsg: z.epsg,
+  };
+}
+
+/** UTM (x = Est, y = Nord, mètres) -> coordonnées géographiques WGS84 (degrés). */
+function utmToWgs84(x, y, zone) {
+  const z = resoudreZone(zone);
+  const est = Number(x);
+  const nord = Number(y);
+  if (!Number.isFinite(est) || !Number.isFinite(nord)) {
+    throw new Error('Coordonnées X et Y invalides.');
+  }
+  const xi = (nord - UTM_N0) / (UTM_K0 * UTM_A);
+  const eta = (est - UTM_E0) / (UTM_K0 * UTM_A);
+
+  let xiPrime = xi;
+  let etaPrime = eta;
+  for (let j = 1; j <= UTM_BETA.length; j += 1) {
+    const b = UTM_BETA[j - 1];
+    xiPrime -= b * Math.sin(2 * j * xi) * cosh(2 * j * eta);
+    etaPrime -= b * Math.cos(2 * j * xi) * sinh(2 * j * eta);
+  }
+
+  const sinXi = Math.sin(xiPrime);
+  const cosXi = Math.cos(xiPrime);
+  const sinhEta = sinh(etaPrime);
+  const psiPrime = asinh(sinXi / hypot(sinhEta, cosXi));
+
+  let psi = psiPrime;
+  for (let i = 0; i < 8; i += 1) {
+    const suivant = psiPrime + UTM_E * atanh(UTM_E * tanh(psi));
+    if (Math.abs(suivant - psi) < 1e-14) {
+      psi = suivant;
+      break;
+    }
+    psi = suivant;
+  }
+
+  const phi = Math.atan(sinh(psi));
+  const lambda = z.longitudeCentraleDeg * Math.PI / 180
+    + Math.atan2(sinhEta, cosXi);
+  return {
+    latitudeDeg: phi * 180 / Math.PI,
+    longitudeDeg: lambda * 180 / Math.PI,
+    zone: z.numero,
+    epsg: z.epsg,
+  };
+}
+
+/** Conversion directe entre deux fuseaux UTM (ex. 30N -> 31N). */
+function changerFuseau(x, y, from, to) {
+  const zFrom = resoudreZone(from);
+  const zTo = resoudreZone(to);
+  if (zFrom.numero === zTo.numero) {
+    const est = Number(x);
+    const nord = Number(y);
+    if (!Number.isFinite(est) || !Number.isFinite(nord)) {
+      throw new Error('Coordonnées X et Y invalides.');
+    }
+    return { x: est, y: nord, zone: zTo.numero, epsg: zTo.epsg };
+  }
+  const ll = utmToWgs84(x, y, zFrom.numero);
+  return wgs84ToUtm(ll.latitudeDeg, ll.longitudeDeg, zTo.numero);
+}
+
+return { TOUR_GRADES: TOUR_GRADES, DEMI_TOUR_GRADES: DEMI_TOUR_GRADES, normaliserGrades: normaliserGrades, gradesVersRadians: gradesVersRadians, gisementApres: gisementApres, gisementDeDelta: gisementDeDelta, calculerCheminement: calculerCheminement, calculerNivellement: calculerNivellement, UTM_ZONES: UTM_ZONES, wgs84ToUtm: wgs84ToUtm, utmToWgs84: utmToWgs84, changerFuseau: changerFuseau };
 })();
 
 __toponetModules["local-store"] = (function () {
@@ -2080,28 +2340,27 @@ function mapFirebaseError(err) {
     'auth/user-not-found': 'E-mail ou mot de passe incorrect.',
     'auth/user-disabled': 'Ce compte a été désactivé.',
     'auth/invalid-email': 'Adresse e-mail invalide.',
-    'auth/invalid-api-key': 'Clé API Firebase invalide. Vérifiez la configuration Firebase (champ apiKey).',
+    'auth/invalid-api-key': 'Le service en ligne est momentanément indisponible. Réessayez plus tard ou contactez l’équipe TopoNet.',
     'auth/email-already-in-use': 'Un compte existe déjà avec cet e-mail.',
     'auth/weak-password': 'Le mot de passe doit contenir au moins 6 caractères.',
     'auth/too-many-requests': 'Trop de tentatives. Réessayez dans quelques minutes.',
     'auth/network-request-failed': 'Connexion impossible. Vérifiez votre accès à Internet.',
-    'auth/operation-not-allowed': 'La connexion E-mail / mot de passe n’est pas activée dans la console Firebase (Authentification → Méthodes de connexion).',
-    'auth/configuration-not-found': 'L’authentification Firebase n’est pas configurée : activez E-mail / mot de passe dans la console Firebase.',
-    'permission-denied': 'Accès refusé par les règles Firestore. Vérifiez que les règles de firestore.rules sont publiées et que votre compte est actif.',
-    'unavailable': 'Serveur Firestore injoignable. Vérifiez votre connexion Internet puis réessayez.',
-    'failed-precondition': 'Firestore n’est pas prêt : vérifiez que la base Firestore est créée dans la console Firebase.',
+    'auth/operation-not-allowed': 'La connexion par e-mail est momentanément indisponible. Réessayez plus tard ou contactez l’équipe TopoNet.',
+    'auth/configuration-not-found': 'La connexion par e-mail est momentanément indisponible. Réessayez plus tard ou contactez l’équipe TopoNet.',
+    'permission-denied': 'Accès refusé. Vérifiez que votre compte est actif ou contactez l’équipe TopoNet.',
+    'unavailable': 'Le service est momentanément injoignable. Vérifiez votre connexion Internet puis réessayez.',
+    'failed-precondition': 'Le service en ligne n’est pas encore prêt. Réessayez plus tard.',
     'not-found': 'Élément introuvable (il a peut-être été supprimé).',
-    'resource-exhausted': 'Quota Firestore atteint. Réessayez plus tard.',
+    'resource-exhausted': 'Le service est momentanément saturé. Réessayez plus tard.',
     'invalid-argument': 'Données invalides. Vérifiez les champs saisis.',
   };
   if (code && table[code]) return table[code];
   if (code.startsWith('auth/api-key-not-valid')) {
-    return 'Clé API Firebase invalide. Vérifiez la configuration Firebase (champ apiKey).';
+    return 'Le service en ligne est momentanément indisponible. Réessayez plus tard ou contactez l’équipe TopoNet.';
   }
   if (code.startsWith('auth/')) {
-    return `Erreur d’authentification Firebase (${code.replace('auth/', '')}). Vérifiez la configuration du projet Firebase.`;
+    return 'Connexion impossible. Vérifiez vos identifiants ou réessayez plus tard.';
   }
-  if (msg) return `Erreur Firebase : ${msg}`;
   return 'Une erreur est survenue. Réessayez.';
 }
 
@@ -2215,7 +2474,7 @@ class FirestoreStore {
         import(`${SDK}firebase-firestore.js`),
       ]);
     } catch (err) {
-      throw userError('Impossible de charger le SDK Firebase (connexion Internet ou bloqueur de publicité ?).');
+      throw userError('Impossible de charger le service en ligne. Vérifiez votre connexion Internet puis réessayez.');
     }
     this._authMod = authMod;
     this._fs = fsMod;
@@ -2914,6 +3173,7 @@ __toponetModules["app"] = (function () {
 // Données : Firestore (si configuré) ou mode démo local (localStorage).
 const { esc, initials, fullName, isValidEmail, timeAgo, formatDate, truncate, parseDecimal, formatDecimal } = __toponetModules["utils"];
 const { createStore } = __toponetModules["store"];
+const { calculerNivellement, wgs84ToUtm, utmToWgs84, changerFuseau, UTM_ZONES } = __toponetModules["topo"];
 // ---------------------------------------------------------------- constantes
 
 const ROLE_LABELS = {
@@ -3004,6 +3264,29 @@ function emptyPointDraft() {
   return { code: '', x: '', y: '', z: '', precisionCm: '', methode: '' };
 }
 
+function emptyNivellementDraft() {
+  return {
+    type: 'boucle',
+    zDepart: '',
+    zArrivee: '',
+    toleranceCm: '2',
+    observations: [{ station: 'P1', distanceM: '', deltaZM: '' }],
+  };
+}
+
+function emptyUtmDraft() {
+  return {
+    mode: 'geo2utm',
+    latitude: '',
+    longitude: '',
+    x: '',
+    y: '',
+    zone: '30',
+    zoneFrom: '30',
+    zoneTo: '31',
+  };
+}
+
 let store = null;
 let modalKey = null;
 
@@ -3037,11 +3320,21 @@ const state = {
   cheminementDraft: emptyCheminementDraft(),
   openTravailId: null,
   lastResultat: null,
+  // Outils topographiques autonomes
+  toolsTab: 'nivellement',
+  nivellementDraft: emptyNivellementDraft(),
+  nivellementResult: null,
+  utmDraft: emptyUtmDraft(),
+  utmResult: null,
 };
 
 // ---------------------------------------------------------------- utilitaires
 
 function icon(name) { return ICON[name] || ''; }
+
+function modeLabel(mode) {
+  return mode === 'firebase' ? 'Synchronisation active' : 'Mode démonstration';
+}
 
 function isAdmin(u = state.user) { return Boolean(u && u.role === 'administrateur'); }
 function isSuspended(u = state.user) { return Boolean(u && u.statut === 'suspendu'); }
@@ -3174,6 +3467,11 @@ function handleAuth(user) {
     state.cheminementDraft = emptyCheminementDraft();
     state.openTravailId = null;
     state.lastResultat = null;
+    state.toolsTab = 'nivellement';
+    state.nivellementDraft = emptyNivellementDraft();
+    state.nivellementResult = null;
+    state.utmDraft = emptyUtmDraft();
+    state.utmResult = null;
   } else if (user && !state.profileDraft) {
     state.profileDraft = draftFromUser(user);
   }
@@ -3295,13 +3593,13 @@ function renderAuth() {
         <li>${icon('users')}<div><strong>Une communauté vivante</strong><span>Suivez vos confrères, échangez en commentaires et valorisez vos retours d’expérience.</span></div></li>
         <li>${icon('shield')}<div><strong>Un espace administrateur</strong><span>Gestion des membres, modération des publications et annonces officielles.</span></div></li>
       </ul>
-      <p class="auth-foot">TopoNet Web — synchronisation en temps réel avec Google Firestore.</p>
+      <p class="auth-foot">TopoNet Web — vos échanges synchronisés en temps réel.</p>
     </section>
 
     <section class="auth-panel">
       <div class="auth-card">
         <div class="auth-card-head">
-          <span class="mode-pill ${mode === 'firebase' ? 'is-firebase' : 'is-demo'}"><span class="dot"></span>${mode === 'firebase' ? 'Firestore connecté' : 'Mode démo local'}</span>
+          <span class="mode-pill ${mode === 'firebase' ? 'is-firebase' : 'is-demo'}"><span class="dot"></span>${modeLabel(mode)}</span>
           <button class="icon-btn" type="button" data-action="open-settings" title="À propos et sécurité" aria-label="À propos et sécurité">${icon('settings')}</button>
         </div>
         <h2>${isLogin ? 'Connexion' : 'Créer un compte'}</h2>
@@ -3339,8 +3637,8 @@ function renderAuth() {
           </div>
         </div>` : `
         <div class="demo-box is-firebase">
-          <strong>Firestore actif</strong>
-          <p>Les comptes, publications, commentaires, likes et abonnements sont synchronisés en temps réel entre tous les appareils. Le rôle administrateur s’attribue dans la console Firebase (champ <code>role</code> = <code>administrateur</code>).</p>
+          <strong>Synchronisation active</strong>
+          <p>Vos comptes, publications, commentaires, likes et abonnements sont synchronisés en temps réel entre tous vos appareils. Le rôle administrateur est attribué uniquement par l’équipe TopoNet.</p>
         </div>`}
       </div>
     </section>
@@ -3356,6 +3654,7 @@ function renderShell() {
   const items = [
     ['feed', 'Fil du réseau', 'feed'],
     ['projects', 'Projets', 'folder'],
+    ['tools', 'Outils', 'calc'],
     ['members', 'Membres', 'users'],
     ...(admin ? [['admin', 'Administration', 'shield']] : []),
     ['profile', 'Mon profil', 'user'],
@@ -3375,7 +3674,7 @@ function renderShell() {
         ${items.map(([v, l, ic]) => navBtn(v, l, ic)).join('')}
       </nav>
       <div class="side-foot">
-        <div class="mode-pill ${mode === 'firebase' ? 'is-firebase' : 'is-demo'}"><span class="dot"></span>${mode === 'firebase' ? 'Firestore connecté' : 'Mode démo local'}</div>
+        <div class="mode-pill ${mode === 'firebase' ? 'is-firebase' : 'is-demo'}"><span class="dot"></span>${modeLabel(mode)}</div>
         <button type="button" class="side-user" data-action="nav" data-view="profile">
           ${avatar(me, 'md')}
           <span class="side-user-txt"><strong>${esc(fullName(me))}</strong><small>${esc(roleLabel(me.role))}</small></span>
@@ -3407,6 +3706,7 @@ function renderShell() {
 function renderView() {
   switch (state.view) {
     case 'projects': return renderProjects();
+    case 'tools': return renderTools();
     case 'members': return renderMembers();
     case 'profile': return renderProfile();
     case 'admin': return isAdmin() ? renderAdmin() : renderFeed();
@@ -3715,7 +4015,7 @@ function renderAdmin() {
       <span class="admin-hero-ic">${icon('shield')}</span>
       <div>
         <h1>Administration</h1>
-        <p>Espace réservé aux administrateurs. Chaque action de modération est contrôlée côté serveur (règles Firestore et vérification du rôle).</p>
+        <p>Espace réservé aux administrateurs. Chaque action de modération est contrôlée côté serveur (vérification du rôle et des droits).</p>
       </div>
     </section>
 
@@ -3903,16 +4203,15 @@ function settingsModalHtml() {
       </header>
       <div class="modal-body">
         <div class="mode-info">
-          <span class="mode-pill ${mode === 'firebase' ? 'is-firebase' : 'is-demo'}"><span class="dot"></span>${mode === 'firebase' ? 'Firestore connecté' : 'Mode démo local'}</span>
+          <span class="mode-pill ${mode === 'firebase' ? 'is-firebase' : 'is-demo'}"><span class="dot"></span>${modeLabel(mode)}</span>
           <p class="muted small">${mode === 'firebase'
-            ? 'Les données sont synchronisées en temps réel via Google Firestore. Les comptes sont gérés par Firebase Authentication (e-mail / mot de passe).'
+            ? 'Vos données sont synchronisées en temps réel entre tous vos appareils. Les comptes sont protégés par une connexion e-mail et mot de passe.'
             : 'Les données sont enregistrées uniquement dans ce navigateur (mode démonstration hors ligne).'}</p>
         </div>
         <div class="security-list">
-          <div class="info-line"><span>Accès aux données</span><p>Chaque lecture et chaque écriture sont contrôlées côté serveur par les règles de sécurité Firestore : un visiteur non connecté ne peut pas accéder aux données.</p></div>
-          <div class="info-line"><span>Comptes et rôles</span><p>Le rôle administrateur ne peut pas être obtenu depuis le site : il s’attribue uniquement dans la console Firebase. Un membre ne peut pas modifier son propre rôle ni son statut.</p></div>
-          <div class="info-line"><span>Configuration technique</span><p>La connexion au service est fixée dans le site déployé. Elle n’est ni affichée ni modifiable depuis cette interface.</p></div>
-          <div class="info-line"><span>Contenus</span><p>Tout texte saisi par les membres est affiché de façon échappée (aucune exécution de code) et limité à 500 caractères.</p></div>
+          <div class="info-line"><span>Accès aux données</span><p>Chaque lecture et chaque écriture sont contrôlées côté serveur : un visiteur non connecté ne peut pas accéder aux données.</p></div>
+          <div class="info-line"><span>Comptes et rôles</span><p>Le rôle administrateur ne peut pas être obtenu depuis le site : il est attribué uniquement par l’équipe TopoNet. Un membre ne peut pas modifier son propre rôle ni son statut.</p></div>
+          <div class="info-line"><span>Contenus</span><p>Tout texte saisi par les membres est affiché de façon sécurisée et limité à 500 caractères.</p></div>
         </div>
         <div class="row gap-8 wrap">
           ${mode === 'demo' ? '<button class="btn btn-outline" type="button" data-action="reset-demo">Réinitialiser la démo</button>' : ''}
@@ -4038,6 +4337,232 @@ function fmtRapport(rapport) {
   const n = Number(rapport);
   if (!Number.isFinite(n) || n > 1e9) return '∞ (fermeture nulle)';
   return `1 / ${formatDecimal(Math.round(n), 0)}`;
+}
+
+// ---------------------------------------------------------------- outils topographiques
+
+function renderTools() {
+  const tab = state.toolsTab === 'utm' ? 'utm' : 'nivellement';
+  return `
+  <div class="view-inner">
+    <div class="view-head">
+      <div>
+        <h1>Outils topographiques</h1>
+        <p class="muted">Nivellement compensé et conversion de coordonnées — calculs instantanés dans votre navigateur, sans enregistrement.</p>
+      </div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab ${tab === 'nivellement' ? 'active' : ''}" data-action="tools-tab" data-tab="nivellement" role="tab" aria-selected="${tab === 'nivellement' ? 'true' : 'false'}">Nivellement</button>
+      <button type="button" class="tab ${tab === 'utm' ? 'active' : ''}" data-action="tools-tab" data-tab="utm" role="tab" aria-selected="${tab === 'utm' ? 'true' : 'false'}">Conversion UTM</button>
+    </div>
+    ${tab === 'utm' ? renderUtmTool() : renderNivellementTool()}
+  </div>`;
+}
+
+function renderNivellementTool() {
+  const d = state.nivellementDraft;
+  const res = state.nivellementResult;
+  return `
+  <form id="nivellement-form" class="card pad form topo-form" novalidate>
+    <div class="card-title">
+      <h2>Calcul de nivellement</h2>
+      <p class="muted small">Boucle fermée ou cheminement encadré entre deux altitudes connues. La fermeture est répartie proportionnellement aux distances.</p>
+    </div>
+    <div class="grid-2">
+      <label class="field"><span>Type de nivellement *</span>
+        <select id="nivellement-type">
+          <option value="boucle" ${d.type === 'boucle' ? 'selected' : ''}>Boucle fermée (retour au départ)</option>
+          <option value="encadre" ${d.type === 'encadre' ? 'selected' : ''}>Encadré (départ et arrivée connus)</option>
+        </select>
+      </label>
+      <label class="field"><span>Altitude de départ Z0 (m) *</span>
+        <input id="nivellement-z0" data-niv-field="zDepart" type="text" inputmode="decimal" placeholder="Ex. 100.000" value="${esc(d.zDepart)}" />
+      </label>
+      ${d.type === 'encadre' ? `<label class="field"><span>Altitude d’arrivée (m) *</span>
+        <input id="nivellement-z1" data-niv-field="zArrivee" type="text" inputmode="decimal" placeholder="Ex. 101.194" value="${esc(d.zArrivee)}" />
+      </label>` : `<div class="field"><span>Altitude d’arrivée</span><p class="muted small">Boucle fermée : la ligne de nivellement revient à l’altitude de départ.</p></div>`}
+      <label class="field"><span>Tolérance (cm) *</span>
+        <input id="nivellement-tol" data-niv-field="toleranceCm" type="text" inputmode="decimal" value="${esc(d.toleranceCm)}" />
+      </label>
+    </div>
+    <div class="topo-obs-head">
+      <h3>Observations (${d.observations.length}/${OBS_MAX})</h3>
+      <button type="button" class="btn btn-sm btn-soft" data-action="add-niv-obs" ${d.observations.length >= OBS_MAX ? 'disabled' : ''}>${icon('plus')} Ajouter une station</button>
+    </div>
+    <div class="topo-obs-list">
+      ${d.observations.map((o, i) => `
+      <div class="topo-obs-row">
+        <span class="topo-obs-num">${i + 1}</span>
+        <label class="field"><span>Station *</span><input id="niv-station-${i}" data-niv-field="station" data-niv-index="${i}" type="text" maxlength="40" placeholder="P${i + 1}" value="${esc(o.station)}" /></label>
+        <label class="field"><span>Distance (m) *</span><input id="niv-distance-${i}" data-niv-field="distanceM" data-niv-index="${i}" type="text" inputmode="decimal" placeholder="100.000" value="${esc(o.distanceM)}" /></label>
+        <label class="field"><span>Dénivelé ΔZ (m) *</span><input id="niv-delta-${i}" data-niv-field="deltaZM" data-niv-index="${i}" type="text" inputmode="decimal" placeholder="+1.200 ou -0.300" value="${esc(o.deltaZM)}" /></label>
+        <button type="button" class="icon-btn topo-obs-del" data-action="remove-niv-obs" data-index="${i}" aria-label="Supprimer la station ${i + 1}" ${d.observations.length <= 1 ? 'disabled' : ''}>${icon('trash')}</button>
+      </div>`).join('')}
+    </div>
+    <p class="muted small">Dénivelé positif en montée, négatif en descente. Correction de chaque station : vZ = −fermeture × distance / distance totale.</p>
+    <div class="row gap-8 wrap">
+      <button class="btn btn-primary" type="submit">${icon('calc')} Calculer le nivellement</button>
+      <button class="btn btn-ghost" type="button" data-action="reset-nivellement">Réinitialiser</button>
+    </div>
+  </form>
+  ${res ? renderNivellementResult(res) : ''}`;
+}
+
+function renderNivellementResult(res) {
+  const conforme = Boolean(res.conforme);
+  const stations = Array.isArray(res.stations) ? res.stations : [];
+  const derniere = stations.length ? stations[stations.length - 1].altitudeCompensee : res.zArrivee;
+  return `
+  <section class="card pad topo-panel topo-result" id="nivellement-result">
+    <div class="admin-panel-head">
+      <div>
+        <div class="row gap-8 wrap"><h2>Résultat du nivellement</h2><span class="badge ${conforme ? 'badge-ok' : 'badge-danger'}">${conforme ? 'Conforme' : 'Hors tolérance'}</span></div>
+        <p class="muted small">${res.boucle ? 'Boucle fermée' : 'Cheminement encadré'} · fermeture répartie proportionnellement aux distances</p>
+      </div>
+      <button type="button" class="btn btn-sm btn-ghost" data-action="close-nivellement-result">${icon('close')} Fermer</button>
+    </div>
+    <div class="topo-kpis">
+      <div class="topo-kpi"><span>Longueur totale</span><strong>${formatDecimal(res.sommeDistances, 3)} m</strong></div>
+      <div class="topo-kpi"><span>Fermeture altimétrique</span><strong>${formatDecimal(res.fermetureM, 4)} m</strong></div>
+      <div class="topo-kpi"><span>Tolérance admise</span><strong>${formatDecimal(res.toleranceM, 4)} m</strong></div>
+      <div class="topo-kpi"><span>Conformité</span><strong class="${conforme ? 'ok' : 'ko'}">${conforme ? 'Conforme' : 'Non conforme'}</strong></div>
+    </div>
+    <div class="table-wrap">
+      <table class="table topo-table topo-niv-table">
+        <thead>
+          <tr>
+            <th>Station</th>
+            <th class="right">Distance (m)</th>
+            <th class="right">Dénivelé (m)</th>
+            <th class="right">Correction (m)</th>
+            <th class="right">Altitude compensée (m)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${stations.map((s) => `
+          <tr>
+            <td><strong>${esc(s.station)}</strong></td>
+            <td class="right mono">${formatDecimal(s.distanceM, 3)}</td>
+            <td class="right mono">${formatDecimal(s.deltaZM, 3)}</td>
+            <td class="right mono">${formatDecimal(s.correctionZ, 5)}</td>
+            <td class="right mono"><strong>${formatDecimal(s.altitudeCompensee, 3)}</strong></td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted small">Départ : Z = ${formatDecimal(res.zDepart, 3)} m → Arrivée compensée : Z = ${formatDecimal(derniere, 3)} m${res.boucle ? ' (retour à l’altitude de départ)' : ` (altitude connue : ${formatDecimal(res.zArrivee, 3)} m)`}.</p>
+  </section>`;
+}
+
+function renderUtmTool() {
+  const d = state.utmDraft;
+  const res = state.utmResult;
+  const zoneOptions = (selected) => Object.keys(UTM_ZONES)
+    .map((k) => `<option value="${k}" ${String(selected) === k ? 'selected' : ''}>${esc(UTM_ZONES[k].label)}</option>`)
+    .join('');
+  return `
+  <form id="utm-form" class="card pad form topo-form" novalidate>
+    <div class="card-title">
+      <h2>Conversion de coordonnées UTM</h2>
+      <p class="muted small">Projection WGS84 pour les fuseaux UTM 30N (Ouest / Centre) et 31N (Est). Précision millimétrique.</p>
+    </div>
+    <div class="grid-2">
+      <label class="field"><span>Type de conversion *</span>
+        <select id="utm-mode">
+          <option value="geo2utm" ${d.mode === 'geo2utm' ? 'selected' : ''}>Coordonnées géographiques → UTM</option>
+          <option value="utm2geo" ${d.mode === 'utm2geo' ? 'selected' : ''}>UTM → coordonnées géographiques</option>
+          <option value="changer" ${d.mode === 'changer' ? 'selected' : ''}>Changer de fuseau UTM</option>
+        </select>
+      </label>
+    </div>
+    ${d.mode === 'geo2utm' ? `
+    <div class="grid-3">
+      <label class="field"><span>Latitude (degrés) *</span>
+        <input id="utm-lat" data-utm-field="latitude" type="text" inputmode="decimal" placeholder="Ex. 12.371" value="${esc(d.latitude)}" />
+      </label>
+      <label class="field"><span>Longitude (degrés) *</span>
+        <input id="utm-lon" data-utm-field="longitude" type="text" inputmode="decimal" placeholder="Ex. -1.519" value="${esc(d.longitude)}" />
+      </label>
+      <label class="field"><span>Fuseau UTM *</span>
+        <select id="utm-zone" data-utm-field="zone">${zoneOptions(d.zone)}</select>
+      </label>
+    </div>` : d.mode === 'utm2geo' ? `
+    <div class="grid-3">
+      <label class="field"><span>X — Est (m) *</span>
+        <input id="utm-x" data-utm-field="x" type="text" inputmode="decimal" placeholder="Ex. 661012.875" value="${esc(d.x)}" />
+      </label>
+      <label class="field"><span>Y — Nord (m) *</span>
+        <input id="utm-y" data-utm-field="y" type="text" inputmode="decimal" placeholder="Ex. 1368024.536" value="${esc(d.y)}" />
+      </label>
+      <label class="field"><span>Fuseau UTM *</span>
+        <select id="utm-zone" data-utm-field="zone">${zoneOptions(d.zone)}</select>
+      </label>
+    </div>` : `
+    <div class="grid-2">
+      <label class="field"><span>X — Est (m) *</span>
+        <input id="utm-x" data-utm-field="x" type="text" inputmode="decimal" placeholder="Ex. 661012.875" value="${esc(d.x)}" />
+      </label>
+      <label class="field"><span>Y — Nord (m) *</span>
+        <input id="utm-y" data-utm-field="y" type="text" inputmode="decimal" placeholder="Ex. 1368024.536" value="${esc(d.y)}" />
+      </label>
+      <label class="field"><span>Fuseau de départ *</span>
+        <select id="utm-zone-from" data-utm-field="zoneFrom">${zoneOptions(d.zoneFrom)}</select>
+      </label>
+      <label class="field"><span>Fuseau d’arrivée *</span>
+        <select id="utm-zone-to" data-utm-field="zoneTo">${zoneOptions(d.zoneTo)}</select>
+      </label>
+    </div>`}
+    <p class="muted small">Coordonnées X = Est, Y = Nord en mètres. Les latitudes sont positives au nord, les longitudes négatives à l’ouest du méridien de Greenwich.</p>
+    <div class="row gap-8 wrap">
+      <button class="btn btn-primary" type="submit">${icon('calc')} Convertir</button>
+      <button class="btn btn-ghost" type="button" data-action="reset-utm">Réinitialiser</button>
+    </div>
+  </form>
+  ${res ? renderUtmResult(res) : ''}`;
+}
+
+function renderUtmResult(res) {
+  let titre = 'Coordonnées UTM';
+  let kpis = '';
+  let note = '';
+  if (res.mode === 'geo2utm') {
+    titre = 'Coordonnées UTM';
+    kpis = `
+      <div class="topo-kpi"><span>X — Est</span><strong>${formatDecimal(res.x, 3)} m</strong></div>
+      <div class="topo-kpi"><span>Y — Nord</span><strong>${formatDecimal(res.y, 3)} m</strong></div>
+      <div class="topo-kpi"><span>Fuseau</span><strong>UTM ${res.zone}N</strong></div>
+      <div class="topo-kpi"><span>Code EPSG</span><strong>${res.epsg}</strong></div>`;
+    note = 'Conversion des coordonnées géographiques WGS84 vers la projection UTM.';
+  } else if (res.mode === 'utm2geo') {
+    titre = 'Coordonnées géographiques';
+    kpis = `
+      <div class="topo-kpi"><span>Latitude</span><strong>${formatDecimal(res.latitudeDeg, 8)}°</strong></div>
+      <div class="topo-kpi"><span>Longitude</span><strong>${formatDecimal(res.longitudeDeg, 8)}°</strong></div>
+      <div class="topo-kpi"><span>Fuseau source</span><strong>UTM ${res.zone}N</strong></div>
+      <div class="topo-kpi"><span>Code EPSG</span><strong>${res.epsg}</strong></div>`;
+    note = 'Conversion de la projection UTM vers les coordonnées géographiques WGS84.';
+  } else {
+    const zFrom = UTM_ZONES[res.from];
+    const zTo = UTM_ZONES[res.to];
+    titre = 'Changement de fuseau';
+    kpis = `
+      <div class="topo-kpi"><span>X — Est</span><strong>${formatDecimal(res.x, 3)} m</strong></div>
+      <div class="topo-kpi"><span>Y — Nord</span><strong>${formatDecimal(res.y, 3)} m</strong></div>
+      <div class="topo-kpi"><span>Fuseau d’arrivée</span><strong>UTM ${res.zone}N</strong></div>
+      <div class="topo-kpi"><span>Code EPSG</span><strong>${res.epsg}</strong></div>`;
+    note = `Conversion directe du fuseau ${zFrom ? zFrom.label : res.from} vers ${zTo ? zTo.label : res.to}, en passant par les coordonnées géographiques.`;
+  }
+  return `
+  <section class="card pad topo-panel topo-result" id="utm-result">
+    <div class="admin-panel-head">
+      <div>
+        <h2>${esc(titre)}</h2>
+        <p class="muted small">${esc(note)}</p>
+      </div>
+      <button type="button" class="btn btn-sm btn-ghost" data-action="close-utm-result">${icon('close')} Fermer</button>
+    </div>
+    <div class="topo-kpis">${kpis}</div>
+  </section>`;
 }
 
 function renderProjects() {
@@ -4685,6 +5210,57 @@ async function routeClick(action, el) {
       break;
     }
 
+    // ---- outils topographiques
+
+    case 'tools-tab':
+      state.toolsTab = el.dataset.tab === 'utm' ? 'utm' : 'nivellement';
+      render();
+      break;
+
+    case 'add-niv-obs': {
+      const obs = state.nivellementDraft.observations;
+      if (obs.length < OBS_MAX) {
+        const n = obs.length + 1;
+        obs.push({ station: `P${n}`, distanceM: '', deltaZM: '' });
+        render();
+        const input = document.getElementById(`niv-distance-${n - 1}`);
+        if (input) input.focus();
+      }
+      break;
+    }
+
+    case 'remove-niv-obs': {
+      const idx = Number(el.dataset.index);
+      const obs = state.nivellementDraft.observations;
+      if (Number.isInteger(idx) && idx >= 0 && obs.length > 1 && idx < obs.length) {
+        obs.splice(idx, 1);
+        render();
+      }
+      break;
+    }
+
+    case 'reset-nivellement':
+      state.nivellementDraft = emptyNivellementDraft();
+      state.nivellementResult = null;
+      render();
+      break;
+
+    case 'close-nivellement-result':
+      state.nivellementResult = null;
+      render();
+      break;
+
+    case 'reset-utm':
+      state.utmDraft = emptyUtmDraft();
+      state.utmResult = null;
+      render();
+      break;
+
+    case 'close-utm-result':
+      state.utmResult = null;
+      render();
+      break;
+
     // ---- projets & topographie
 
     case 'toggle-project-form':
@@ -4880,6 +5456,20 @@ document.addEventListener('input', (event) => {
     if (obs) obs[t.dataset.obsField] = t.value;
     return;
   }
+  if (t.dataset.nivField) {
+    if (t.dataset.nivIndex !== undefined) {
+      const idx = Number(t.dataset.nivIndex);
+      const obs = state.nivellementDraft.observations[idx];
+      if (obs) obs[t.dataset.nivField] = t.value;
+    } else {
+      state.nivellementDraft[t.dataset.nivField] = t.value;
+    }
+    return;
+  }
+  if (t.dataset.utmField) {
+    state.utmDraft[t.dataset.utmField] = t.value;
+    return;
+  }
   if (t.id === 'cheminement-nom') {
     state.cheminementDraft.nom = t.value;
     return;
@@ -4899,6 +5489,22 @@ document.addEventListener('change', (event) => {
   if (t.dataset && t.dataset.profileField) {
     if (!state.profileDraft) state.profileDraft = draftFromUser(state.user);
     state.profileDraft[t.dataset.profileField] = t.value;
+    return;
+  }
+  if (t.dataset && t.dataset.utmField) {
+    state.utmDraft[t.dataset.utmField] = t.value;
+    return;
+  }
+  if (t.id === 'nivellement-type') {
+    state.nivellementDraft.type = t.value === 'encadre' ? 'encadre' : 'boucle';
+    render();
+    return;
+  }
+  if (t.id === 'utm-mode') {
+    const mode = t.value === 'utm2geo' || t.value === 'changer' ? t.value : 'geo2utm';
+    state.utmDraft.mode = mode;
+    state.utmResult = null;
+    render();
     return;
   }
   if (t.id === 'cheminement-type') {
@@ -5030,6 +5636,54 @@ async function handleSubmit(form) {
         state.annonceDraft = saved;
         render();
         throw err;
+      }
+      return;
+    }
+
+    case 'nivellement-form': {
+      const d = state.nivellementDraft;
+      try {
+        const res = calculerNivellement({
+          observations: d.observations.map((o) => ({
+            station: o.station,
+            distanceM: parseDecimal(o.distanceM),
+            deltaZM: parseDecimal(o.deltaZM),
+          })),
+          zDepart: parseDecimal(d.zDepart),
+          zArrivee: d.type === 'encadre' ? parseDecimal(d.zArrivee) : null,
+          toleranceM: parseDecimal(d.toleranceCm) / 100,
+          boucle: d.type !== 'encadre',
+        });
+        state.nivellementResult = res;
+        toast(res.conforme ? 'Nivellement calculé : conforme.' : 'Nivellement calculé : hors tolérance.', res.conforme ? 'success' : 'info');
+        render();
+        const el = document.getElementById('nivellement-result');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (err) {
+        toast((err && err.message) || 'Calcul impossible.', 'error');
+      }
+      return;
+    }
+
+    case 'utm-form': {
+      const d = state.utmDraft;
+      try {
+        let res;
+        if (d.mode === 'utm2geo') {
+          res = utmToWgs84(parseDecimal(d.x), parseDecimal(d.y), Number(d.zone));
+        } else if (d.mode === 'changer') {
+          const from = Number(d.zoneFrom);
+          const to = Number(d.zoneTo);
+          res = { ...changerFuseau(parseDecimal(d.x), parseDecimal(d.y), from, to), from, to };
+        } else {
+          res = wgs84ToUtm(parseDecimal(d.latitude), parseDecimal(d.longitude), Number(d.zone));
+        }
+        state.utmResult = { ...res, mode: d.mode };
+        render();
+        const el = document.getElementById('utm-result');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (err) {
+        toast((err && err.message) || 'Conversion impossible.', 'error');
       }
       return;
     }
