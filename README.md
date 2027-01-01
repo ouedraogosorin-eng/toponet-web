@@ -13,6 +13,7 @@ TopoNet-Web/
 ├── vercel.json                 Configuration Vercel (en-têtes, URL propres)
 ├── manifest.webmanifest        Manifest PWA (icône, nom, couleurs)
 ├── firestore.rules             Règles de sécurité Firestore à publier
+├── build_standalone.py         Génère la version autonome (un seul index.html)
 ├── assets/
 │   ├── logo.png                Logo TopoNet (512 × 512)
 │   ├── favicon.png
@@ -65,7 +66,41 @@ Puis ouvrez <http://localhost:8123> dans votre navigateur.
 
 ---
 
+## 2 bis. Version autonome en un seul fichier (la plus simple pour GitHub)
+
+Le dossier voisin **`TopoNet-Standalone/`** contient un **unique fichier `index.html`** (≈ 410 Ko) qui réunit tout le site : HTML, CSS, JavaScript, logo, favicon et configuration Firebase. Aucun dossier `assets/` n'est nécessaire : c'est la méthode la plus sûre pour GitHub / Vercel, et elle évite l'écran bloqué sur « Chargement de TopoNet… » lorsque des fichiers manquent.
+
+- **Déploiement** : sur GitHub, déposez ce fichier `index.html` à la racine du dépôt **en remplacement** de l'ancien (Add file → Upload files → glissez `index.html` → Commit changes). Vercel redéploie automatiquement.
+- **Configuration Firebase** : dans ce fichier, le bloc à remplir se trouve **en tête du fichier** (lignes ~9 à 34, recherchez `TOPONET_FIREBASE_CONFIG` avec Ctrl+F) :
+
+  ```js
+  window.TOPONET_FIREBASE_CONFIG = {
+    apiKey: "AIza…",
+    authDomain: "votre-projet.firebaseapp.com",
+    projectId: "votre-projet",
+    storageBucket: "votre-projet.appspot.com",
+    messagingSenderId: "1234567890",
+    appId: "1:1234567890:web:abcdef123456"
+  };
+  ```
+
+  Vous pouvez le modifier directement sur GitHub : ouvrez `index.html` → icône crayon ✏️ → collez vos valeurs → **Commit changes**.
+- **Régénérer la version autonome** après une modification des fichiers de `TopoNet-Web/` :
+
+  ```powershell
+  python build_standalone.py
+  ```
+
+  (Python 3 suffit, aucune dépendance.) Le script relit `assets/js/firebase-config.js`, le CSS, le JavaScript et le logo, puis réécrit `../TopoNet-Standalone/index.html`.
+
+> Un fichier autonome s'ouvre aussi directement par double-clic dans le navigateur (mode démo local, sans serveur).
+
+---
+
 ## 3. Mettre le projet sur GitHub
+
+> **Dépôt déjà créé ?** Le plus simple est de remplacer `index.html` par celui de `TopoNet-Standalone/` (voir 2 bis).  
+> **Version classique (multi-fichiers)** : envoyez tout le contenu de `TopoNet-Web/`, **dossier `assets/` compris**. Sur la page d'upload GitHub, glissez le dossier `assets` lui-même : si seuls les fichiers à la racine sont envoyés, le CSS, le JavaScript et le logo renvoient une erreur 404 et la page reste bloquée sur « Chargement de TopoNet… ».
 
 ### Méthode A — en ligne de commande (dans le dossier `TopoNet-Web`)
 
@@ -123,7 +158,7 @@ Dans <https://console.firebase.google.com>, ouvrez votre projet (celui que vous 
 
 ### 5.2 Renseigner la configuration
 
-**Pour tous les visiteurs (recommandé)** : ouvrez `assets/js/firebase-config.js` et collez vos valeurs :
+**Pour tous les visiteurs (recommandé)** : collez vos valeurs dans le bloc `window.TOPONET_FIREBASE_CONFIG` — soit dans `assets/js/firebase-config.js` (version classique), soit **en tête de `index.html`** (version autonome, lignes ~9 à 34) :
 
 ```js
 window.TOPONET_FIREBASE_CONFIG = {
@@ -136,9 +171,11 @@ window.TOPONET_FIREBASE_CONFIG = {
 };
 ```
 
-Puis committez et poussez : `git add . && git commit -m "Config Firebase" && git push`. Vercel redéploie.
+Puis committez (sur GitHub : bouton ✏️ sur le fichier → **Commit changes** ; en ligne de commande : `git add . && git commit -m "Config Firebase" && git push`). Vercel redéploie automatiquement.
 
-**Test rapide sans redéployer** : sur le site, cliquez sur l’icône ⚙ (Paramètres), collez l’objet `firebaseConfig` et cliquez sur **Enregistrer et activer Firestore**. La configuration est stockée dans votre navigateur et le site recharge en mode Firestore (les autres visiteurs restent en démo tant que `firebase-config.js` n’est pas rempli).
+> Version autonome : si vous modifiez `assets/js/firebase-config.js`, pensez à relancer `python build_standalone.py` et à renvoyer `TopoNet-Standalone/index.html` ; ou modifiez directement le bloc `TOPONET_FIREBASE_CONFIG` en tête de `index.html`.
+
+**Test rapide sans redéployer** : sur le site, cliquez sur l’icône ⚙ (Paramètres), collez l’objet `firebaseConfig` et cliquez sur **Enregistrer et activer Firestore**. La configuration est stockée dans votre navigateur et le site recharge en mode Firestore (les autres visiteurs restent en démo tant que le bloc `TOPONET_FIREBASE_CONFIG` du fichier déployé n’est pas rempli).
 
 > Si vous voyez « Firestore connecté » mais que la connexion échoue, le message d’erreur indique la cause (méthode e-mail non activée, règles refusées, etc.).
 
