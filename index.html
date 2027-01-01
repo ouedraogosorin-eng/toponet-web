@@ -691,6 +691,103 @@ textarea { resize: vertical; min-height: 84px; line-height: 1.5; }
 @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 /* ==========================================================================
+   Projets & topographie
+   ========================================================================== */
+
+.mono { font-family: ui-monospace, Consolas, "Courier New", monospace; font-variant-numeric: tabular-nums; font-size: 0.84rem; }
+.alert-warn { background: var(--amber-bg); color: var(--amber); border: 1px solid #f0dca8; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+
+.topo-projects { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.topo-project-card { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.topo-project-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.topo-project-title { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.topo-project-title h3 { font-size: 1.05rem; line-height: 1.3; }
+.topo-project-title p { margin-top: 4px; }
+.topo-project-ic {
+  flex: none; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center;
+  background: var(--green-50); color: var(--green-700); border: 1px solid #dcead7;
+}
+.topo-project-ic .ic { width: 22px; height: 22px; }
+.topo-project-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
+.topo-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.topo-meta .badge { white-space: normal; text-align: left; }
+
+.topo-back-row { margin-bottom: -4px; }
+.topo-hero { display: flex; flex-direction: column; gap: 12px; }
+.topo-hero-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+.topo-hero-head h1 { font-size: 1.5rem; }
+.topo-hero-head p { margin-top: 4px; }
+.topo-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.topo-panel { display: flex; flex-direction: column; gap: 0; }
+.topo-dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 0; }
+.topo-dl > div { padding: 10px 0; border-top: 1px solid var(--line); }
+.topo-dl dt { font-size: 0.74rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.topo-dl dd { margin: 4px 0 0; font-size: 0.93rem; }
+.topo-steps { margin: 0 0 16px; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--ink-2); line-height: 1.5; }
+
+.topo-form { display: flex; flex-direction: column; gap: 14px; }
+.topo-subform { display: flex; flex-direction: column; gap: 14px; margin-top: 4px; padding-top: 16px; border-top: 1px solid var(--line); }
+
+.topo-obs-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.topo-obs-head h3 { font-size: 0.95rem; }
+.topo-obs-list { display: flex; flex-direction: column; gap: 10px; }
+.topo-obs-row {
+  display: grid; grid-template-columns: 28px minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) 40px;
+  gap: 10px; align-items: end; padding: 10px 12px; border: 1px solid var(--line);
+  border-radius: 12px; background: var(--surface-2);
+}
+.topo-obs-num {
+  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--green-100); color: var(--green-800); font-size: 0.78rem; font-weight: 800; align-self: end;
+}
+.topo-obs-del { align-self: end; }
+
+.topo-travaux { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.topo-travail-card { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.topo-travail-card.is-open { border-color: var(--green-500); box-shadow: 0 0 0 3px rgba(67, 160, 71, 0.12), var(--shadow); }
+.topo-travail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.topo-travail-head p { margin-top: 5px; }
+.topo-travail-meta { display: flex; flex-wrap: wrap; gap: 10px 26px; padding-top: 10px; border-top: 1px solid var(--line); }
+.topo-travail-meta span { display: flex; flex-direction: column; gap: 1px; }
+.topo-travail-meta small { font-size: 0.72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.topo-travail-meta strong { font-size: 0.95rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.topo-result { border: 1px solid #cfe3ca; box-shadow: 0 1px 2px rgba(15, 40, 22, 0.05), 0 14px 34px -22px rgba(15, 40, 22, 0.35); scroll-margin-top: 16px; }
+.topo-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 4px 0 10px; }
+.topo-kpi { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); min-width: 0; }
+.topo-kpi span { display: block; font-size: 0.72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.topo-kpi strong { display: block; margin-top: 3px; font-size: 1.02rem; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.topo-kpi strong.ok { color: var(--green-700); }
+.topo-kpi strong.ko { color: var(--red); }
+
+.topo-table { min-width: 860px; }
+.topo-stations { min-width: 1080px; }
+.topo-actions { justify-content: flex-end; }
+.topo-verif { display: block; margin-top: 3px; }
+
+@media (max-width: 900px) {
+  .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 760px) {
+  .topo-obs-row { grid-template-columns: 28px minmax(0, 1fr) 40px; }
+  .topo-obs-row .field { grid-column: 2; }
+  .topo-obs-row .topo-obs-del { grid-column: 3; grid-row: 1; }
+}
+
+@media (max-width: 640px) {
+  .grid-3 { grid-template-columns: 1fr; }
+  .topo-dl { grid-template-columns: 1fr; }
+  .topo-projects { grid-template-columns: 1fr; }
+  .topo-project-card { padding: 16px; }
+  .topo-travail-card { padding: 14px; }
+  .topo-travail-actions { width: 100%; }
+  .topo-travail-actions .btn { flex: 1 1 auto; }
+}
+
+/* ==========================================================================
    Responsive
    ========================================================================== */
 
@@ -976,7 +1073,235 @@ function truncate(text, max = 140) {
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 }
 
-return { $: $, $$: $$, esc: esc, uid: uid, cleanText: cleanText, oneLine: oneLine, initials: initials, fullName: fullName, isValidEmail: isValidEmail, timeAgo: timeAgo, formatDate: formatDate, debounce: debounce, bufferToHex: bufferToHex, randomHex: randomHex, hashPassword: hashPassword, fallbackHash: fallbackHash, parseFirebaseConfig: parseFirebaseConfig, truncate: truncate };
+/** Analyse une saisie numérique (virgule ou point décimal). Renvoie NaN si invalide. */
+function parseDecimal(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
+  const t = String(value ?? '').trim().replace(/\s+/g, '').replace(',', '.');
+  if (!t) return NaN;
+  if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(t)) return NaN;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+/** Champ numérique facultatif : null si vide, NaN si la saisie est invalide. */
+function parseOptionalDecimal(value) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'string' && value.trim() === '') return null;
+  return parseDecimal(value);
+}
+
+/** Formate un nombre à la française (virgule décimale, sans séparateur de milliers). */
+function formatDecimal(value, digits = 3) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '—';
+  const fixed = (Math.abs(n) < 0.5 * 10 ** -digits ? 0 : n).toFixed(digits);
+  return fixed.replace('.', ',');
+}
+
+return { $: $, $$: $$, esc: esc, uid: uid, cleanText: cleanText, oneLine: oneLine, initials: initials, fullName: fullName, isValidEmail: isValidEmail, timeAgo: timeAgo, formatDate: formatDate, debounce: debounce, bufferToHex: bufferToHex, randomHex: randomHex, hashPassword: hashPassword, fallbackHash: fallbackHash, parseFirebaseConfig: parseFirebaseConfig, truncate: truncate, parseDecimal: parseDecimal, parseOptionalDecimal: parseOptionalDecimal, formatDecimal: formatDecimal };
+})();
+
+__toponetModules["topo"] = (function () {
+"use strict";
+// Moteur de calcul topographique (portage JavaScript de packages/topo_core).
+// Convention : X = Est, Y = Nord, gisement depuis le Nord (sens horaire),
+// angles en GRADES (400 g = tour complet), distances en mètres.
+// Aucune dépendance : utilisable dans le navigateur et dans le mode démo.
+
+const TOUR_GRADES = 400;
+const DEMI_TOUR_GRADES = 200;
+
+/** Ramène un angle dans [0, 400[. */
+function normaliserGrades(grade) {
+  const g = Number(grade);
+  if (!Number.isFinite(g)) return NaN;
+  const r = g % TOUR_GRADES;
+  return r < 0 ? r + TOUR_GRADES : r;
+}
+
+function gradesVersRadians(grade) {
+  return (normaliserGrades(grade) * Math.PI) / DEMI_TOUR_GRADES;
+}
+
+/** Gisement du tronçon suivant après un angle horizontal observé. */
+function gisementApres({ gisementPrecedent, angleG, sens }) {
+  const angle = Math.abs(Number(angleG));
+  const g = Number(gisementPrecedent);
+  if (!Number.isFinite(angle) || !Number.isFinite(g)) return NaN;
+  return normaliserGrades(sens === 'gauche' ? g - angle : g + angle);
+}
+
+/** Gisement d'une direction à partir de ses composantes (dx = Est, dy = Nord). */
+function gisementDeDelta(dx, dy) {
+  if (dx === 0 && dy === 0) {
+    throw new Error('Gisement indéterminé : dx et dy sont nuls');
+  }
+  return normaliserGrades((Math.atan2(dx, dy) * DEMI_TOUR_GRADES) / Math.PI);
+}
+
+function hypot(x, y) {
+  const a = Math.abs(x);
+  const b = Math.abs(y);
+  const m = Math.max(a, b);
+  if (m === 0) return 0;
+  const r = Math.hypot(a, b);
+  return Number.isFinite(r) ? r : m * Math.sqrt((a / m) ** 2 + (b / m) ** 2);
+}
+
+function nettoyerNombre(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return NaN;
+  // Évite -0 dans les affichages et les données enregistrées.
+  return Object.is(n, -0) ? 0 : n;
+}
+
+/**
+ * Calcule un cheminement encadré ou fermé, puis compense par la règle de
+ * Bowditch (compensation proportionnelle aux distances).
+ *
+ * Règles métier (identiques à topo_core) :
+ *  - angles en grades, gisement depuis le Nord (X = Est, Y = Nord) ;
+ *  - tolérance = min(toleranceCm / 100, sommeDistances / dénominateur) ;
+ *  - aucune valeur manquante n'est inventée : les données invalides lèvent
+ *    une erreur explicite.
+ */
+function calculerCheminement(c) {
+  const cfg = c || {};
+  const observations = Array.isArray(cfg.observations) ? cfg.observations : [];
+  const type = cfg.type === 'encadre' ? 'encadre' : 'ferme';
+  const sensAngles = cfg.sensAngles === 'gauche' ? 'gauche' : 'droite';
+  const toleranceCm = Number(cfg.toleranceCm ?? 2);
+  const denominateur = Number(cfg.toleranceRelativeDenominateur ?? 10000);
+  const gisementInitial = Number(cfg.gisementInitialG);
+
+  if (!observations.length) {
+    throw new Error('Le cheminement ne contient aucune observation.');
+  }
+  if (!Number.isFinite(toleranceCm) || toleranceCm <= 0) {
+    throw new Error('La tolérance en centimètres doit être positive.');
+  }
+  if (!Number.isFinite(denominateur) || denominateur <= 0) {
+    throw new Error('Le dénominateur de tolérance relative doit être positif.');
+  }
+  if (!Number.isFinite(gisementInitial)) {
+    throw new Error('Le gisement initial doit être un nombre (en grades).');
+  }
+  if (type === 'encadre' && (!cfg.pointDepart || !cfg.pointArrivee)) {
+    throw new Error('Un cheminement encadré exige un point de départ et un point d’arrivée connus.');
+  }
+  if (type === 'encadre' &&
+      cfg.pointDepart.code && cfg.pointArrivee.code &&
+      cfg.pointDepart.code === cfg.pointArrivee.code) {
+    throw new Error('Le point de départ et le point d’arrivée doivent être différents.');
+  }
+
+  // Comme dans topo_core : le point de départ fournit l'origine (0 ; 0) par défaut.
+  const x0 = cfg.pointDepart ? Number(cfg.pointDepart.x) : 0;
+  const y0 = cfg.pointDepart ? Number(cfg.pointDepart.y) : 0;
+  if (!Number.isFinite(x0) || !Number.isFinite(y0)) {
+    throw new Error('Coordonnées du point de départ invalides.');
+  }
+  if (type === 'encadre') {
+    const xa = Number(cfg.pointArrivee.x);
+    const ya = Number(cfg.pointArrivee.y);
+    if (!Number.isFinite(xa) || !Number.isFinite(ya)) {
+      throw new Error('Coordonnées du point d’arrivée invalides.');
+    }
+  }
+
+  let gisement = normaliserGrades(gisementInitial);
+  let x = x0;
+  let y = y0;
+  let sommeDistances = 0;
+  const bruts = [];
+
+  for (const o of observations) {
+    const station = String((o && o.station) || '').trim() || 'Station';
+    const angleG = Number(o && o.angleG);
+    const distanceM = Number(o && o.distanceM);
+    if (!Number.isFinite(distanceM) || distanceM <= 0) {
+      throw new Error(`Distance invalide à la station ${station}.`);
+    }
+    if (!Number.isFinite(angleG)) {
+      throw new Error(`Angle invalide à la station ${station}.`);
+    }
+    gisement = gisementApres({ gisementPrecedent: gisement, angleG, sens: sensAngles });
+    const theta = gradesVersRadians(gisement);
+    const dx = distanceM * Math.sin(theta);
+    const dy = distanceM * Math.cos(theta);
+    x += dx;
+    y += dy;
+    sommeDistances += distanceM;
+    bruts.push({
+      station,
+      gisementG: gisement,
+      angleG,
+      distanceM,
+      dx,
+      dy,
+      x,
+      y,
+      correctionX: 0,
+      correctionY: 0,
+      xCompense: x,
+      yCompense: y,
+    });
+  }
+
+  const fx = type === 'encadre' ? x - Number(cfg.pointArrivee.x) : x - x0;
+  const fy = type === 'encadre' ? y - Number(cfg.pointArrivee.y) : y - y0;
+  // En dessous du nanomètre, la fermeture est numériquement nulle
+  // (bruit de virgule flottante sur sin/cos des angles en grades).
+  const fermetureBrute = hypot(fx, fy);
+  const fermetureM = fermetureBrute < 1e-9 ? 0 : fermetureBrute;
+
+  const toleranceM = Math.min(toleranceCm / 100, sommeDistances / denominateur);
+  // Rapport = null lorsque la fermeture est nulle (rapport infini).
+  const rapportFermeture = fermetureM === 0 ? null : sommeDistances / fermetureM;
+  const conforme = fermetureM <= toleranceM + 1e-9;
+
+  // Compensation de Bowditch : vX_i = -fX * D_i / somme(D), idem pour Y.
+  let cx = x0;
+  let cy = y0;
+  const stations = bruts.map((s) => {
+    const correctionX = -fx * s.distanceM / sommeDistances;
+    const correctionY = -fy * s.distanceM / sommeDistances;
+    cx += s.dx + correctionX;
+    cy += s.dy + correctionY;
+    return {
+      station: s.station,
+      gisementG: nettoyerNombre(s.gisementG),
+      angleG: nettoyerNombre(s.angleG),
+      distanceM: s.distanceM,
+      dx: nettoyerNombre(s.dx),
+      dy: nettoyerNombre(s.dy),
+      x: nettoyerNombre(s.x),
+      y: nettoyerNombre(s.y),
+      correctionX: nettoyerNombre(correctionX),
+      correctionY: nettoyerNombre(correctionY),
+      xCompense: nettoyerNombre(cx),
+      yCompense: nettoyerNombre(cy),
+    };
+  });
+
+  return {
+    type,
+    stations,
+    sommeDistances: nettoyerNombre(sommeDistances),
+    fx: nettoyerNombre(fx),
+    fy: nettoyerNombre(fy),
+    fermetureM: nettoyerNombre(fermetureM),
+    toleranceM: nettoyerNombre(toleranceM),
+    rapportFermeture: rapportFermeture === null ? null : nettoyerNombre(rapportFermeture),
+    conforme,
+    xDepart: nettoyerNombre(x0),
+    yDepart: nettoyerNombre(y0),
+    xArriveeCompense: nettoyerNombre(cx),
+    yArriveeCompense: nettoyerNombre(cy),
+  };
+}
+
+return { TOUR_GRADES: TOUR_GRADES, DEMI_TOUR_GRADES: DEMI_TOUR_GRADES, normaliserGrades: normaliserGrades, gradesVersRadians: gradesVersRadians, gisementApres: gisementApres, gisementDeDelta: gisementDeDelta, calculerCheminement: calculerCheminement };
 })();
 
 __toponetModules["local-store"] = (function () {
@@ -985,19 +1310,30 @@ __toponetModules["local-store"] = (function () {
 // Il sert à tester le site et l'espace administrateur sans configuration Firebase.
 // En production, le site bascule automatiquement sur Firestore dès qu'une
 // configuration Firebase est renseignée (voir store.js).
-const { uid, cleanText, oneLine, isValidEmail, hashPassword, randomHex } = __toponetModules["utils"];
-const STORAGE_KEY = 'toponet.demo.v2';
+const { uid, cleanText, oneLine, isValidEmail, hashPassword, randomHex, parseDecimal, parseOptionalDecimal } = __toponetModules["utils"];
+const { calculerCheminement } = __toponetModules["topo"];
+const STORAGE_KEY = 'toponet.demo.v3';
 const DEMO_PASSWORD = 'toponet2026';
 const ROLES = ['topographe', 'geometre', 'etudiant', 'cabinet', 'administrateur'];
 const TYPES = ['experience', 'question', 'opportunite', 'annonce'];
+const FUSEAUX_UTM = [30, 31];
+const REFERENCES_Z = ['relatif', 'ellipsoidal'];
+const TYPES_CHEMINEMENT = ['encadre', 'ferme'];
+const SENS_ANGLES = ['droite', 'gauche'];
+const DATA_KEYS = [
+  'users', 'posts', 'comments', 'likes', 'follows', 'announcements',
+  'projets', 'points', 'travaux', 'resultats',
+];
 
 function emptyData() {
-  return { users: [], posts: [], comments: [], likes: [], follows: [], announcements: [], session: null };
+  const out = { session: null };
+  for (const k of DATA_KEYS) out[k] = [];
+  return out;
 }
 
 function normalize(db) {
   const out = db && typeof db === 'object' ? db : {};
-  for (const k of ['users', 'posts', 'comments', 'likes', 'follows', 'announcements']) {
+  for (const k of DATA_KEYS) {
     if (!Array.isArray(out[k])) out[k] = [];
   }
   if (typeof out.session !== 'string') out.session = null;
@@ -1089,6 +1425,10 @@ class LocalStore {
       likes: db.likes.map((l) => ({ ...l })),
       follows: db.follows.map((f) => ({ ...f })),
       announcements: db.announcements.map((a) => ({ ...a })),
+      projets: db.projets.map((p) => ({ ...p })),
+      points: db.points.map((p) => ({ ...p })),
+      travaux: db.travaux.map((t) => ({ ...t, observations: (t.observations || []).map((o) => ({ ...o })) })),
+      resultats: db.resultats.map((r) => ({ ...r, stations: (r.stations || []).map((s) => ({ ...s })) })),
     };
   }
 
@@ -1262,6 +1602,255 @@ class LocalStore {
     this._commit();
   }
 
+  // ---------------------------------------------------------------- projets & topographie
+
+  async addProject(input) {
+    const user = this._requireActive();
+    const db = this._db;
+    const nom = oneLine(input && input.nom, 120);
+    if (!nom) throw new Error('Le nom du projet est obligatoire.');
+    const fuseauUtm = Number(input.fuseauUtm);
+    if (!FUSEAUX_UTM.includes(fuseauUtm)) {
+      throw new Error('Fuseau UTM non pris en charge (30N ou 31N).');
+    }
+    const referenceZ = String(input.referenceZ || '');
+    if (!REFERENCES_Z.includes(referenceZ)) {
+      throw new Error('Référence altimétrique invalide (relatif ou ellipsoïdal).');
+    }
+    const toleranceCm = parseDecimal(input.toleranceCm);
+    if (!Number.isFinite(toleranceCm) || toleranceCm <= 0) {
+      throw new Error('La tolérance en centimètres doit être positive.');
+    }
+    const denominateur = parseDecimal(input.toleranceRelativeDenominateur);
+    if (!Number.isInteger(denominateur) || denominateur <= 0) {
+      throw new Error('Le dénominateur de tolérance relative doit être un entier positif.');
+    }
+    let zReference = null;
+    if (referenceZ === 'relatif') {
+      zReference = parseDecimal(input.zReference);
+      if (!Number.isFinite(zReference)) {
+        throw new Error('Une référence Z relative exige une altitude de référence Z0.');
+      }
+    }
+    const origineX = parseOptionalDecimal(input.origineX);
+    const origineY = parseOptionalDecimal(input.origineY);
+    if (Number.isNaN(origineX)) throw new Error('Origine X invalide.');
+    if (Number.isNaN(origineY)) throw new Error('Origine Y invalide.');
+
+    const now = Date.now();
+    const projet = {
+      id: uid('pr'), proprietaireId: user.id, nom,
+      description: cleanText(input.description, 500),
+      fuseauUtm, referenceZ, zReference,
+      toleranceCm, toleranceRelativeDenominateur: denominateur,
+      origineX, origineY, createdAt: now, updatedAt: now,
+    };
+    db.projets.push(projet);
+    this._commit();
+    return { ...projet };
+  }
+
+  async deleteProject(projetId) {
+    const user = this._requireActive();
+    const db = this._db;
+    const projet = db.projets.find((p) => p.id === projetId);
+    if (!projet) return;
+    if (projet.proprietaireId !== user.id && user.role !== 'administrateur') {
+      throw new Error('Seul le propriétaire du projet ou un administrateur peut le supprimer.');
+    }
+    const travailIds = new Set(db.travaux.filter((t) => t.projetId === projetId).map((t) => t.id));
+    db.projets = db.projets.filter((p) => p.id !== projetId);
+    db.points = db.points.filter((p) => p.projetId !== projetId);
+    db.travaux = db.travaux.filter((t) => t.projetId !== projetId);
+    db.resultats = db.resultats.filter((r) => r.projetId !== projetId && !travailIds.has(r.travailId));
+    this._commit();
+  }
+
+  async addPoint(input) {
+    const user = this._requireActive();
+    const db = this._db;
+    const projet = db.projets.find((p) => p.id === (input && input.projetId));
+    if (!projet) throw new Error('Projet introuvable.');
+    const code = oneLine(input.code, 40);
+    if (!code) throw new Error('Le code du point est obligatoire.');
+    const x = parseDecimal(input.x);
+    const y = parseDecimal(input.y);
+    const z = parseDecimal(input.z);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+      throw new Error('Coordonnées X, Y et Z invalides.');
+    }
+    const precisionCm = parseOptionalDecimal(input.precisionCm);
+    if (Number.isNaN(precisionCm)) throw new Error('La précision doit être un nombre positif (en cm).');
+    if (precisionCm !== null && precisionCm <= 0) throw new Error('La précision doit être positive.');
+    const now = Date.now();
+    const point = {
+      id: uid('pt'), projetId: projet.id, code, x, y, z,
+      systemeCoordonnees: `UTM ${projet.fuseauUtm}N WGS84`,
+      referenceZ: projet.referenceZ,
+      precisionCm, methode: oneLine(input.methode, 120),
+      auteurId: user.id, statut: 'Non vérifié',
+      verifieParId: null, verifieLe: null, version: 1,
+      createdAt: now, updatedAt: now,
+    };
+    db.points.push(point);
+    this._commit();
+    return { ...point };
+  }
+
+  async verifyPoint(pointId) {
+    const user = this._requireActive();
+    const db = this._db;
+    const point = db.points.find((p) => p.id === pointId);
+    if (!point) throw new Error('Point introuvable.');
+    if (point.auteurId === user.id) {
+      throw new Error('Un point ne peut pas être vérifié par son auteur.');
+    }
+    if (point.statut === 'Vérifié' && point.verifieParId === user.id) return { ...point };
+    point.statut = 'Vérifié';
+    point.verifieParId = user.id;
+    point.verifieLe = Date.now();
+    point.updatedAt = Date.now();
+    this._commit();
+    return { ...point };
+  }
+
+  async deletePoint(pointId) {
+    const user = this._requireActive();
+    const db = this._db;
+    const point = db.points.find((p) => p.id === pointId);
+    if (!point) return;
+    const projet = db.projets.find((p) => p.id === point.projetId);
+    const estProprietaire = projet && projet.proprietaireId === user.id;
+    if (point.auteurId !== user.id && user.role !== 'administrateur' && !estProprietaire) {
+      throw new Error('Seul l’auteur du point, le propriétaire du projet ou un administrateur peut le supprimer.');
+    }
+    db.points = db.points.filter((p) => p.id !== pointId);
+    this._commit();
+  }
+
+  _calculerResultat(travail, user) {
+    const db = this._db;
+    const depart = travail.pointDepartId ? db.points.find((p) => p.id === travail.pointDepartId) : null;
+    const arrivee = travail.pointArriveeId ? db.points.find((p) => p.id === travail.pointArriveeId) : null;
+    if (travail.pointDepartId && !depart) throw new Error('Point de départ introuvable.');
+    if (travail.pointArriveeId && !arrivee) throw new Error('Point d’arrivée introuvable.');
+    const r = calculerCheminement({
+      type: travail.type,
+      gisementInitialG: travail.gisementInitialG,
+      sensAngles: travail.sensAngles,
+      observations: travail.observations,
+      pointDepart: depart ? { code: depart.code, x: depart.x, y: depart.y, z: depart.z } : null,
+      pointArrivee: arrivee ? { code: arrivee.code, x: arrivee.x, y: arrivee.y, z: arrivee.z } : null,
+      toleranceCm: travail.toleranceCm,
+      toleranceRelativeDenominateur: travail.toleranceRelativeDenominateur,
+    });
+    return {
+      id: uid('r'), travailId: travail.id, projetId: travail.projetId,
+      fx: r.fx, fy: r.fy, fermetureM: r.fermetureM, sommeDistances: r.sommeDistances,
+      toleranceM: r.toleranceM, conforme: r.conforme, rapportFermeture: r.rapportFermeture,
+      stations: r.stations, xDepart: r.xDepart, yDepart: r.yDepart,
+      xArriveeCompense: r.xArriveeCompense, yArriveeCompense: r.yArriveeCompense,
+      calculeParId: user.id, calculeLe: Date.now(),
+    };
+  }
+
+  async addTravail(input) {
+    const user = this._requireActive();
+    const db = this._db;
+    const projet = db.projets.find((p) => p.id === (input && input.projetId));
+    if (!projet) throw new Error('Projet introuvable.');
+    const nom = oneLine(input.nom, 120);
+    if (!nom) throw new Error('Le nom du travail est obligatoire.');
+    const type = String(input.type || '');
+    if (!TYPES_CHEMINEMENT.includes(type)) throw new Error('Type de cheminement invalide.');
+    const sensAngles = String(input.sensAngles || 'droite');
+    if (!SENS_ANGLES.includes(sensAngles)) throw new Error('Sens des angles invalide.');
+    const gisementInitialG = parseDecimal(input.gisementInitialG);
+    if (!Number.isFinite(gisementInitialG) || gisementInitialG < 0 || gisementInitialG > 400) {
+      throw new Error('Le gisement initial doit être compris entre 0 et 400 grades.');
+    }
+
+    const brut = Array.isArray(input.observations) ? input.observations : [];
+    if (!brut.length) throw new Error('Le cheminement ne contient aucune observation.');
+    if (brut.length > 100) throw new Error('Un cheminement est limité à 100 observations.');
+    const observations = brut.map((o, i) => {
+      const station = oneLine(o && o.station, 40);
+      if (!station) throw new Error(`La station ${i + 1} est obligatoire.`);
+      const angleG = parseDecimal(o.angleG);
+      if (!Number.isFinite(angleG)) throw new Error(`L’angle de la station ${station} est invalide.`);
+      const distanceM = parseDecimal(o.distanceM);
+      if (!Number.isFinite(distanceM) || distanceM <= 0) {
+        throw new Error(`La distance de la station ${station} doit être positive.`);
+      }
+      return { station, angleG, distanceM };
+    });
+
+    const trouverPoint = (id, role) => {
+      if (!id) return null;
+      const p = db.points.find((x) => x.id === id);
+      if (!p) throw new Error(`Point de ${role} introuvable.`);
+      if (p.projetId && p.projetId !== projet.id) {
+        throw new Error(`Le point ${p.code} n’appartient pas à ce projet.`);
+      }
+      return p;
+    };
+    const depart = trouverPoint(input.pointDepartId, 'départ');
+    const arrivee = trouverPoint(input.pointArriveeId, 'arrivée');
+    if (type === 'encadre') {
+      if (!depart || !arrivee) {
+        throw new Error('Un cheminement encadré exige un point de départ et un point d’arrivée.');
+      }
+      if (depart.id === arrivee.id) {
+        throw new Error('Le point de départ et le point d’arrivée doivent être différents.');
+      }
+    } else if (arrivee) {
+      throw new Error('Un cheminement fermé n’a pas de point d’arrivée distinct.');
+    }
+
+    const travail = {
+      id: uid('tr'), projetId: projet.id, nom, type,
+      gisementInitialG, sensAngles,
+      pointDepartId: depart ? depart.id : null,
+      pointArriveeId: type === 'encadre' && arrivee ? arrivee.id : null,
+      toleranceCm: projet.toleranceCm,
+      toleranceRelativeDenominateur: projet.toleranceRelativeDenominateur,
+      observations,
+      auteurId: user.id, createdAt: Date.now(),
+    };
+    const resultat = this._calculerResultat(travail, user);
+    db.travaux.push(travail);
+    db.resultats.push(resultat);
+    projet.updatedAt = Date.now();
+    this._commit();
+    return { travail: { ...travail }, resultat };
+  }
+
+  async recalculerTravail(travailId) {
+    const user = this._requireActive();
+    const db = this._db;
+    const travail = db.travaux.find((t) => t.id === travailId);
+    if (!travail) throw new Error('Travail introuvable.');
+    const resultat = this._calculerResultat(travail, user);
+    db.resultats.push(resultat);
+    this._commit();
+    return resultat;
+  }
+
+  async deleteTravail(travailId) {
+    const user = this._requireActive();
+    const db = this._db;
+    const travail = db.travaux.find((t) => t.id === travailId);
+    if (!travail) return;
+    const projet = db.projets.find((p) => p.id === travail.projetId);
+    const estProprietaire = projet && projet.proprietaireId === user.id;
+    if (travail.auteurId !== user.id && user.role !== 'administrateur' && !estProprietaire) {
+      throw new Error('Seul l’auteur du cheminement, le propriétaire du projet ou un administrateur peut le supprimer.');
+    }
+    db.travaux = db.travaux.filter((t) => t.id !== travailId);
+    db.resultats = db.resultats.filter((r) => r.travailId !== travailId);
+    this._commit();
+  }
+
   // ---------------------------------------------------------------- administration
 
   async setUserStatut(userId, statut) {
@@ -1404,7 +1993,80 @@ class LocalStore {
       },
     ];
 
-    return normalize({ users, posts, comments, likes, follows, announcements, session: null });
+    const projets = [
+      {
+        id: 'pr_demo', proprietaireId: 'u_admin',
+        nom: 'Lotissement Les Palmiers — voirie',
+        description: 'Projet de démonstration : rattachement d’un cheminement entre deux bornes connues (UTM 30N, Z relatif).',
+        fuseauUtm: 30, referenceZ: 'relatif', zReference: 300,
+        toleranceCm: 2, toleranceRelativeDenominateur: 10000,
+        origineX: null, origineY: null,
+        createdAt: now - 6 * D, updatedAt: now - 5 * H,
+      },
+    ];
+    const points = [
+      {
+        id: 'pt_borne_a', projetId: 'pr_demo', code: 'BORNE-A',
+        x: 450000, y: 1350000, z: 300,
+        systemeCoordonnees: 'UTM 30N WGS84', referenceZ: 'relatif',
+        precisionCm: 1, methode: 'GNSS statique', auteurId: 'u_admin',
+        statut: 'Vérifié', verifieParId: 'u_koffi', verifieLe: now - 4 * D, version: 1,
+        createdAt: now - 6 * D, updatedAt: now - 4 * D,
+      },
+      {
+        id: 'pt_borne_b', projetId: 'pr_demo', code: 'BORNE-B',
+        x: 450100, y: 1350000, z: 300.2,
+        systemeCoordonnees: 'UTM 30N WGS84', referenceZ: 'relatif',
+        precisionCm: 1, methode: 'GNSS statique', auteurId: 'u_koffi',
+        statut: 'Vérifié', verifieParId: 'u_admin', verifieLe: now - 4 * D, version: 1,
+        createdAt: now - 6 * D, updatedAt: now - 4 * D,
+      },
+      {
+        id: 'pt_repere_1', projetId: 'pr_demo', code: 'REPERE-1',
+        x: 450000, y: 1349950, z: 299.85,
+        systemeCoordonnees: 'UTM 30N WGS84', referenceZ: 'relatif',
+        precisionCm: 2, methode: 'Station totale', auteurId: 'u_aicha',
+        statut: 'Non vérifié', verifieParId: null, verifieLe: null, version: 1,
+        createdAt: now - 2 * D, updatedAt: now - 2 * D,
+      },
+    ];
+    const observationsDemo = [{ station: 'P1', angleG: 100, distanceM: 100.005 }];
+    const rDemo = calculerCheminement({
+      type: 'encadre',
+      gisementInitialG: 0,
+      sensAngles: 'droite',
+      observations: observationsDemo,
+      pointDepart: { code: 'BORNE-A', x: 450000, y: 1350000, z: 300 },
+      pointArrivee: { code: 'BORNE-B', x: 450100, y: 1350000, z: 300.2 },
+      toleranceCm: 2,
+      toleranceRelativeDenominateur: 10000,
+    });
+    const travaux = [
+      {
+        id: 'tr_demo', projetId: 'pr_demo',
+        nom: 'Cheminement BORNE-A → BORNE-B',
+        type: 'encadre', gisementInitialG: 0, sensAngles: 'droite',
+        pointDepartId: 'pt_borne_a', pointArriveeId: 'pt_borne_b',
+        toleranceCm: 2, toleranceRelativeDenominateur: 10000,
+        observations: observationsDemo, auteurId: 'u_koffi', createdAt: now - 5 * H,
+      },
+    ];
+    const resultats = [
+      {
+        id: 'r_demo', travailId: 'tr_demo', projetId: 'pr_demo',
+        fx: rDemo.fx, fy: rDemo.fy, fermetureM: rDemo.fermetureM,
+        sommeDistances: rDemo.sommeDistances, toleranceM: rDemo.toleranceM,
+        conforme: rDemo.conforme, rapportFermeture: rDemo.rapportFermeture,
+        stations: rDemo.stations, xDepart: rDemo.xDepart, yDepart: rDemo.yDepart,
+        xArriveeCompense: rDemo.xArriveeCompense, yArriveeCompense: rDemo.yArriveeCompense,
+        calculeParId: 'u_koffi', calculeLe: now - 5 * H + 60000,
+      },
+    ];
+
+    return normalize({
+      users, posts, comments, likes, follows, announcements,
+      projets, points, travaux, resultats, session: null,
+    });
   }
 }
 
@@ -1420,13 +2082,21 @@ __toponetModules["firestore-store"] = (function () {
 // Le SDK Firebase est chargé à la demande depuis le CDN officiel Google
 // (www.gstatic.com) uniquement lorsque le site est configuré pour Firestore.
 // Aucune étape de build n'est nécessaire.
-const { cleanText, oneLine, isValidEmail } = __toponetModules["utils"];
+const { cleanText, oneLine, isValidEmail, parseDecimal, parseOptionalDecimal } = __toponetModules["utils"];
+const { calculerCheminement } = __toponetModules["topo"];
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const SIGNUP_ROLES = ['topographe', 'geometre', 'etudiant', 'cabinet'];
 const POST_TYPES = ['experience', 'question', 'opportunite', 'annonce'];
+const FUSEAUX_UTM = [30, 31];
+const REFERENCES_Z = ['relatif', 'ellipsoidal'];
+const TYPES_CHEMINEMENT = ['encadre', 'ferme'];
+const SENS_ANGLES = ['droite', 'gauche'];
 
 function emptyCache() {
-  return { users: [], posts: [], comments: [], likes: [], follows: [], announcements: [] };
+  return {
+    users: [], posts: [], comments: [], likes: [], follows: [], announcements: [],
+    projets: [], points: [], travaux: [], resultats: [],
+  };
 }
 
 function userError(message) {
@@ -1470,6 +2140,91 @@ function mapFirebaseError(err) {
   }
   if (msg) return `Erreur Firebase : ${msg}`;
   return 'Une erreur est survenue. Réessayez.';
+}
+
+function validerProjet(input) {
+  const nom = oneLine(input && input.nom, 120);
+  if (!nom) throw userError('Le nom du projet est obligatoire.');
+  const fuseauUtm = Number(input.fuseauUtm);
+  if (!FUSEAUX_UTM.includes(fuseauUtm)) throw userError('Fuseau UTM non pris en charge (30N ou 31N).');
+  const referenceZ = String(input.referenceZ || '');
+  if (!REFERENCES_Z.includes(referenceZ)) throw userError('Référence altimétrique invalide (relatif ou ellipsoïdal).');
+  const toleranceCm = parseDecimal(input.toleranceCm);
+  if (!Number.isFinite(toleranceCm) || toleranceCm <= 0) {
+    throw userError('La tolérance en centimètres doit être positive.');
+  }
+  const denominateur = parseDecimal(input.toleranceRelativeDenominateur);
+  if (!Number.isInteger(denominateur) || denominateur <= 0) {
+    throw userError('Le dénominateur de tolérance relative doit être un entier positif.');
+  }
+  let zReference = null;
+  if (referenceZ === 'relatif') {
+    zReference = parseDecimal(input.zReference);
+    if (!Number.isFinite(zReference)) {
+      throw userError('Une référence Z relative exige une altitude de référence Z0.');
+    }
+  }
+  const origineX = parseOptionalDecimal(input.origineX);
+  const origineY = parseOptionalDecimal(input.origineY);
+  if (Number.isNaN(origineX)) throw userError('Origine X invalide.');
+  if (Number.isNaN(origineY)) throw userError('Origine Y invalide.');
+  return {
+    nom, description: cleanText(input.description, 500),
+    fuseauUtm, referenceZ, zReference, toleranceCm,
+    toleranceRelativeDenominateur: denominateur, origineX, origineY,
+  };
+}
+
+function validerPoint(input, projet) {
+  const code = oneLine(input && input.code, 40);
+  if (!code) throw userError('Le code du point est obligatoire.');
+  const x = parseDecimal(input.x);
+  const y = parseDecimal(input.y);
+  const z = parseDecimal(input.z);
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+    throw userError('Coordonnées X, Y et Z invalides.');
+  }
+  const precisionCm = parseOptionalDecimal(input.precisionCm);
+  if (Number.isNaN(precisionCm)) throw userError('La précision doit être un nombre positif (en cm).');
+  if (precisionCm !== null && precisionCm <= 0) throw userError('La précision doit être positive.');
+  return {
+    code, x, y, z, precisionCm,
+    methode: oneLine(input.methode, 120),
+    systemeCoordonnees: `UTM ${projet.fuseauUtm}N WGS84`,
+    referenceZ: projet.referenceZ,
+  };
+}
+
+function validerTravail(input) {
+  const nom = oneLine(input && input.nom, 120);
+  if (!nom) throw userError('Le nom du travail est obligatoire.');
+  const type = String(input.type || '');
+  if (!TYPES_CHEMINEMENT.includes(type)) throw userError('Type de cheminement invalide.');
+  const sensAngles = String(input.sensAngles || 'droite');
+  if (!SENS_ANGLES.includes(sensAngles)) throw userError('Sens des angles invalide.');
+  const gisementInitialG = parseDecimal(input.gisementInitialG);
+  if (!Number.isFinite(gisementInitialG) || gisementInitialG < 0 || gisementInitialG > 400) {
+    throw userError('Le gisement initial doit être compris entre 0 et 400 grades.');
+  }
+  const brut = Array.isArray(input.observations) ? input.observations : [];
+  if (!brut.length) throw userError('Le cheminement ne contient aucune observation.');
+  if (brut.length > 100) throw userError('Un cheminement est limité à 100 observations.');
+  const observations = brut.map((o, i) => {
+    const station = oneLine(o && o.station, 40);
+    if (!station) throw userError(`La station ${i + 1} est obligatoire.`);
+    const angleG = parseDecimal(o.angleG);
+    if (!Number.isFinite(angleG)) throw userError(`L’angle de la station ${station} est invalide.`);
+    const distanceM = parseDecimal(o.distanceM);
+    if (!Number.isFinite(distanceM) || distanceM <= 0) {
+      throw userError(`La distance de la station ${station} doit être positive.`);
+    }
+    return { station, angleG, distanceM };
+  });
+  return {
+    nom, type, sensAngles, gisementInitialG, observations,
+    pointDepartId: input.pointDepartId || null,
+    pointArriveeId: type === 'encadre' ? (input.pointArriveeId || null) : null,
+  };
 }
 
 class FirestoreStore {
@@ -1553,6 +2308,16 @@ class FirestoreStore {
       likes: c.likes.map((x) => ({ ...x })),
       follows: c.follows.map((x) => ({ ...x })),
       announcements: c.announcements.map((x) => ({ ...x })),
+      projets: c.projets.map((x) => ({ ...x })),
+      points: c.points.map((x) => ({ ...x })),
+      travaux: c.travaux.map((x) => ({
+        ...x,
+        observations: Array.isArray(x.observations) ? x.observations.map((o) => ({ ...o })) : [],
+      })),
+      resultats: c.resultats.map((x) => ({
+        ...x,
+        stations: Array.isArray(x.stations) ? x.stations.map((s) => ({ ...s })) : [],
+      })),
     };
   }
 
@@ -1629,6 +2394,10 @@ class FirestoreStore {
       ['likes', fs.collection(db, 'likes')],
       ['follows', fs.collection(db, 'abonnements')],
       ['announcements', fs.query(fs.collection(db, 'annonces'), fs.orderBy('createdAt', 'desc'), fs.limit(30))],
+      ['projets', fs.query(fs.collection(db, 'projets'), fs.orderBy('createdAt', 'desc'), fs.limit(200))],
+      ['points', fs.query(fs.collection(db, 'points'), fs.limit(1000))],
+      ['travaux', fs.query(fs.collection(db, 'travaux'), fs.orderBy('createdAt', 'desc'), fs.limit(300))],
+      ['resultats', fs.query(fs.collection(db, 'resultats'), fs.orderBy('calculeLe', 'desc'), fs.limit(500))],
     ];
     for (const [key, ref] of defs) {
       const unsub = fs.onSnapshot(ref, (snap) => {
@@ -1827,6 +2596,271 @@ class FirestoreStore {
     }
   }
 
+  // ---------------------------------------------------------------- projets & topographie
+
+  _requireActif() {
+    this._requireAuth();
+    if (this._user && this._user.statut === 'suspendu') {
+      throw userError('Votre compte est suspendu. Contactez un administrateur.');
+    }
+  }
+
+  async _chargerProjet(projetId) {
+    const enCache = this._cache.projets.find((p) => p.id === projetId);
+    if (enCache) return enCache;
+    let snap;
+    try {
+      snap = await this._fs.getDoc(this._fs.doc(this._db, 'projets', projetId));
+    } catch (err) {
+      throw userError(mapFirebaseError(err));
+    }
+    if (!snap.exists()) throw userError('Projet introuvable.');
+    return { id: snap.id, ...snap.data() };
+  }
+
+  async _chargerPoint(pointId) {
+    if (!pointId) return null;
+    const enCache = this._cache.points.find((p) => p.id === pointId);
+    if (enCache) return enCache;
+    let snap;
+    try {
+      snap = await this._fs.getDoc(this._fs.doc(this._db, 'points', pointId));
+    } catch (err) {
+      throw userError(mapFirebaseError(err));
+    }
+    if (!snap.exists()) throw userError('Point introuvable.');
+    return { id: snap.id, ...snap.data() };
+  }
+
+  async _chargerTravail(travailId) {
+    const enCache = this._cache.travaux.find((t) => t.id === travailId);
+    if (enCache) return enCache;
+    let snap;
+    try {
+      snap = await this._fs.getDoc(this._fs.doc(this._db, 'travaux', travailId));
+    } catch (err) {
+      throw userError(mapFirebaseError(err));
+    }
+    if (!snap.exists()) throw userError('Travail introuvable.');
+    return { id: snap.id, ...snap.data() };
+  }
+
+  _cheminement(travail, depart, arrivee) {
+    return calculerCheminement({
+      type: travail.type,
+      gisementInitialG: travail.gisementInitialG,
+      sensAngles: travail.sensAngles,
+      observations: travail.observations,
+      pointDepart: depart ? { code: depart.code, x: depart.x, y: depart.y, z: depart.z } : null,
+      pointArrivee: arrivee ? { code: arrivee.code, x: arrivee.x, y: arrivee.y, z: arrivee.z } : null,
+      toleranceCm: travail.toleranceCm,
+      toleranceRelativeDenominateur: travail.toleranceRelativeDenominateur,
+    });
+  }
+
+  async addProject(input) {
+    const u = this._requireAuth();
+    this._requireActif();
+    const data = validerProjet(input);
+    const now = Date.now();
+    try {
+      const ref = await this._fs.addDoc(this._fs.collection(this._db, 'projets'), {
+        ...data, proprietaireId: u.uid, createdAt: now, updatedAt: now,
+      });
+      return { id: ref.id, ...data, proprietaireId: u.uid, createdAt: now, updatedAt: now };
+    } catch (err) {
+      throw userError(mapFirebaseError(err));
+    }
+  }
+
+  async deleteProject(projetId) {
+    const u = this._requireAuth();
+    this._requireActif();
+    const projet = await this._chargerProjet(projetId);
+    const admin = this._user && this._user.role === 'administrateur';
+    if (projet.proprietaireId !== u.uid && !admin) {
+      throw userError('Seul le propriétaire du projet ou un administrateur peut le supprimer.');
+    }
+    try {
+      const fs = this._fs;
+      const db = this._db;
+      const batch = fs.writeBatch(db);
+      for (const col of ['points', 'travaux', 'resultats']) {
+        const snap = await fs.getDocs(fs.query(fs.collection(db, col), fs.where('projetId', '==', projetId)));
+        snap.docs.forEach((d) => batch.delete(d.ref));
+      }
+      batch.delete(fs.doc(db, 'projets', projetId));
+      await batch.commit();
+    } catch (err) {
+      throw userError(mapFirebaseError(err));
+    }
+  }
+
+  async addPoint(input) {
+    const u = this._requireAuth();
+    this._requireActif();
+    const projet = await this._chargerProjet(input && input.projetId);
+    const data = validerPoint(input, projet);
+    const now = Date.now();
+    const point = {
+      ...data, projetId: projet.id, auteurId: u.uid, statut: 'Non vérifié',
+      verifieParId: null, verifieLe: null, version: 1, createdAt: now, updatedAt: now,
+    };
+    try {
+      const ref = await this._fs.addDoc(this._fs.collection(this._db, 'points'), point);
+      return { id: ref.id, ...point };
+    } catch (err) {
+      throw userError(mapFirebaseError(err));
+    }
+  }
+
+  async verifyPoint(pointId) {
+    const u = this._requireAuth();
+    this._requireActif();
+    const point = await this._chargerPoint(pointId);
+    if (!point) throw userError('Point introuvable.');
+    if (point.auteurId === u.uid) throw userError('Un point ne peut pas être vérifié par son auteur.');
+    if (point.statut === 'Vérifié' && point.verifieParId === u.uid) return point;
+    const now = Date.now();
+    try {
+      await this._fs.updateDoc(this._fs.doc(this._db, 'points', pointId), {
+        statut: 'Vérifié', verifieParId: u.uid, verifieLe: now, updatedAt: now,
+      });
+    } catch (err) {
+      throw userError(mapFirebaseError(err));
+    }
+    return { ...point, statut: 'Vérifié', verifieParId: u.uid, verifieLe: now, updatedAt: now };
+  }
+
+  async deletePoint(pointId) {
+    const u = this._requireAuth();
+    this._requireActif();
+    const point = await this._chargerPoint(pointId);
+    if (!point) return;
+    const projet = await this._chargerProjet(point.projetId);
+    const admin = this._user && this._user.role === 'administrateur';
+    const proprietaire = projet && projet.proprietaireId === u.uid;
+    if (point.auteurId !== u.uid && !admin && !proprietaire) {
+      throw userError('Seul l’auteur du point, le propriétaire du projet ou un administrateur peut le supprimer.');
+    }
+    try {
+      await this._fs.deleteDoc(this._fs.doc(this._db, 'points', pointId));
+    } catch (err) {
+      throw userError(mapFirebaseError(err));
+    }
+  }
+
+  async addTravail(input) {
+    const u = this._requireAuth();
+    this._requireActif();
+    const projet = await this._chargerProjet(input && input.projetId);
+    const t = validerTravail(input);
+
+    const depart = await this._chargerPoint(t.pointDepartId);
+    const arrivee = await this._chargerPoint(t.pointArriveeId);
+    const verifierPoint = (p, role) => {
+      if (p && p.projetId && p.projetId !== projet.id) {
+        throw userError(`Le point ${p.code} n’appartient pas à ce projet.`);
+      }
+    };
+    verifierPoint(depart, 'départ');
+    verifierPoint(arrivee, 'arrivée');
+    if (t.type === 'encadre') {
+      if (!depart || !arrivee) {
+        throw userError('Un cheminement encadré exige un point de départ et un point d’arrivée.');
+      }
+      if (depart.id === arrivee.id) {
+        throw userError('Le point de départ et le point d’arrivée doivent être différents.');
+      }
+    } else if (arrivee) {
+      throw userError('Un cheminement fermé n’a pas de point d’arrivée distinct.');
+    }
+
+    const travailData = {
+      projetId: projet.id, nom: t.nom, type: t.type,
+      gisementInitialG: t.gisementInitialG, sensAngles: t.sensAngles,
+      pointDepartId: depart ? depart.id : null,
+      pointArriveeId: t.type === 'encadre' && arrivee ? arrivee.id : null,
+      toleranceCm: projet.toleranceCm,
+      toleranceRelativeDenominateur: projet.toleranceRelativeDenominateur,
+      observations: t.observations, auteurId: u.uid, createdAt: Date.now(),
+    };
+    const r = this._cheminement(travailData, depart, arrivee);
+    const now = Date.now();
+    try {
+      const fs = this._fs;
+      const db = this._db;
+      const batch = fs.writeBatch(db);
+      const tRef = fs.doc(fs.collection(db, 'travaux'));
+      const rRef = fs.doc(fs.collection(db, 'resultats'));
+      const resultatData = {
+        travailId: tRef.id, projetId: projet.id,
+        fx: r.fx, fy: r.fy, fermetureM: r.fermetureM, sommeDistances: r.sommeDistances,
+        toleranceM: r.toleranceM, conforme: r.conforme, rapportFermeture: r.rapportFermeture,
+        stations: r.stations, xDepart: r.xDepart, yDepart: r.yDepart,
+        xArriveeCompense: r.xArriveeCompense, yArriveeCompense: r.yArriveeCompense,
+        calculeParId: u.uid, calculeLe: now,
+      };
+      batch.set(tRef, travailData);
+      batch.set(rRef, resultatData);
+      await batch.commit();
+      return {
+        travail: { id: tRef.id, ...travailData },
+        resultat: { id: rRef.id, ...resultatData },
+      };
+    } catch (err) {
+      throw userError(mapFirebaseError(err));
+    }
+  }
+
+  async recalculerTravail(travailId) {
+    const u = this._requireAuth();
+    this._requireActif();
+    const travail = await this._chargerTravail(travailId);
+    const depart = await this._chargerPoint(travail.pointDepartId);
+    const arrivee = await this._chargerPoint(travail.pointArriveeId);
+    if (travail.pointDepartId && !depart) throw userError('Point de départ introuvable.');
+    if (travail.pointArriveeId && !arrivee) throw userError('Point d’arrivée introuvable.');
+    const r = this._cheminement(travail, depart, arrivee);
+    const resultatData = {
+      travailId: travail.id, projetId: travail.projetId,
+      fx: r.fx, fy: r.fy, fermetureM: r.fermetureM, sommeDistances: r.sommeDistances,
+      toleranceM: r.toleranceM, conforme: r.conforme, rapportFermeture: r.rapportFermeture,
+      stations: r.stations, xDepart: r.xDepart, yDepart: r.yDepart,
+      xArriveeCompense: r.xArriveeCompense, yArriveeCompense: r.yArriveeCompense,
+      calculeParId: u.uid, calculeLe: Date.now(),
+    };
+    try {
+      const ref = await this._fs.addDoc(this._fs.collection(this._db, 'resultats'), resultatData);
+      return { id: ref.id, ...resultatData };
+    } catch (err) {
+      throw userError(mapFirebaseError(err));
+    }
+  }
+
+  async deleteTravail(travailId) {
+    const u = this._requireAuth();
+    this._requireActif();
+    const travail = await this._chargerTravail(travailId);
+    const projet = await this._chargerProjet(travail.projetId);
+    const admin = this._user && this._user.role === 'administrateur';
+    const proprietaire = projet && projet.proprietaireId === u.uid;
+    if (travail.auteurId !== u.uid && !admin && !proprietaire) {
+      throw userError('Seul l’auteur du cheminement, le propriétaire du projet ou un administrateur peut le supprimer.');
+    }
+    try {
+      const fs = this._fs;
+      const db = this._db;
+      const batch = fs.writeBatch(db);
+      const snap = await fs.getDocs(fs.query(fs.collection(db, 'resultats'), fs.where('travailId', '==', travailId)));
+      snap.docs.forEach((d) => batch.delete(d.ref));
+      batch.delete(fs.doc(db, 'travaux', travailId));
+      await batch.commit();
+    } catch (err) {
+      throw userError(mapFirebaseError(err));
+    }
+  }
+
   // ---------------------------------------------------------------- administration
 
   async setUserStatut(userId, statut) {
@@ -1938,7 +2972,7 @@ __toponetModules["app"] = (function () {
 // TopoNet Web — application monopage (vanilla JS, sans build).
 // Interface : fil du réseau, membres, profil, espace administrateur, paramètres.
 // Données : Firestore (si configuré) ou mode démo local (localStorage).
-const { esc, initials, fullName, isValidEmail, timeAgo, formatDate, truncate } = __toponetModules["utils"];
+const { esc, initials, fullName, isValidEmail, timeAgo, formatDate, truncate, parseDecimal, formatDecimal } = __toponetModules["utils"];
 const { createStore, readStoredConfig, readFileConfig, saveFirebaseConfig, clearFirebaseConfig } = __toponetModules["store"];
 // ---------------------------------------------------------------- constantes
 
@@ -1959,6 +2993,25 @@ const TYPE_LABELS = {
 const TYPE_OPTIONS = ['experience', 'question', 'opportunite', 'annonce'];
 const MAX_TEXT = 500;
 
+const FUSEAUX_UTM = [30, 31];
+const FUSEAU_LABELS = {
+  30: 'UTM 30N — Ouest / Centre',
+  31: 'UTM 31N — Est',
+};
+const FUSEAU_COURT = { 30: 'UTM 30N WGS84', 31: 'UTM 31N WGS84' };
+const REF_Z_LABELS = {
+  relatif: 'Z relatif (repère chantier)',
+  ellipsoidal: 'Z ellipsoïdal WGS84',
+};
+const REF_Z_COURT = { relatif: 'Z relatif', ellipsoidal: 'Z ellipsoïdal' };
+const TYPE_CHEMINEMENT_LABELS = {
+  encadre: 'Encadré (A → B connus)',
+  ferme: 'Fermé (boucle)',
+};
+const TYPE_CHEMINEMENT_COURT = { encadre: 'Encadré', ferme: 'Fermé' };
+const SENS_ANGLES_LABELS = { droite: 'Angles à droite', gauche: 'Angles à gauche' };
+const OBS_MAX = 100;
+
 const ICON = {
   feed: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>',
   users: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1"/><circle cx="9.5" cy="7" r="3.2"/><path d="M17 11a3 3 0 1 0-2.5-4.6"/><path d="M21 19v-1a4 4 0 0 0-3-3.8"/></svg>',
@@ -1977,12 +3030,38 @@ const ICON = {
   globe: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18-3-3.5-3-14.5 0-18z"/></svg>',
   megaphone: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l4 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M14 8a5 5 0 0 1 0 8M17 5a9 9 0 0 1 0 14"/></svg>',
   spark: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></svg>',
+  folder: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  plus: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  back: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
+  check: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
+  alert: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>',
+  calc: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h.01M8 15h2M12 15h2M16 15h.01"/></svg>',
+  route: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/></svg>',
 };
 
 // ---------------------------------------------------------------- état
 
 function emptyData() {
-  return { users: [], posts: [], comments: [], likes: [], follows: [], announcements: [] };
+  return {
+    users: [], posts: [], comments: [], likes: [], follows: [], announcements: [],
+    projets: [], points: [], travaux: [], resultats: [],
+  };
+}
+
+function emptyCheminementDraft() {
+  return {
+    nom: '',
+    type: 'encadre',
+    gisementInitialG: '0',
+    sensAngles: 'droite',
+    pointDepartId: '',
+    pointArriveeId: '',
+    observations: [{ station: 'P1', angleG: '0', distanceM: '' }],
+  };
+}
+
+function emptyPointDraft() {
+  return { code: '', x: '', y: '', z: '', precisionCm: '', methode: '' };
 }
 
 let store = null;
@@ -2009,6 +3088,15 @@ const state = {
   adminSearch: '',
   annonceDraft: { titre: '', contenu: '' },
   modal: null,
+  // Projets & topographie
+  projectFormOpen: false,
+  activeProjectId: null,
+  projectTab: 'infos',
+  projectPanel: null,
+  pointDraft: emptyPointDraft(),
+  cheminementDraft: emptyCheminementDraft(),
+  openTravailId: null,
+  lastResultat: null,
 };
 
 // ---------------------------------------------------------------- utilitaires
@@ -2138,6 +3226,14 @@ function handleAuth(user) {
     state.annonceDraft = { titre: '', contenu: '' };
     state.profileDraft = user ? draftFromUser(user) : null;
     state.modal = null;
+    state.projectFormOpen = false;
+    state.activeProjectId = null;
+    state.projectTab = 'infos';
+    state.projectPanel = null;
+    state.pointDraft = emptyPointDraft();
+    state.cheminementDraft = emptyCheminementDraft();
+    state.openTravailId = null;
+    state.lastResultat = null;
   } else if (user && !state.profileDraft) {
     state.profileDraft = draftFromUser(user);
   }
@@ -2321,6 +3417,7 @@ function renderShell() {
   const mode = store.mode;
   const items = [
     ['feed', 'Fil du réseau', 'feed'],
+    ['projects', 'Projets', 'folder'],
     ['members', 'Membres', 'users'],
     ...(admin ? [['admin', 'Administration', 'shield']] : []),
     ['profile', 'Mon profil', 'user'],
@@ -2371,6 +3468,7 @@ function renderShell() {
 
 function renderView() {
   switch (state.view) {
+    case 'projects': return renderProjects();
     case 'members': return renderMembers();
     case 'profile': return renderProfile();
     case 'admin': return isAdmin() ? renderAdmin() : renderFeed();
@@ -2953,6 +4051,531 @@ document.addEventListener('click', (event) => {
   });
 });
 
+// ---------------------------------------------------------------- projets & topographie
+
+function projectById(id) {
+  return state.data.projets.find((p) => p.id === id) || null;
+}
+
+function pointsOfProject(projetId) {
+  return state.data.points
+    .filter((p) => p.projetId === projetId)
+    .sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''), 'fr'));
+}
+
+function travauxOfProject(projetId) {
+  return state.data.travaux
+    .filter((t) => t.projetId === projetId)
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+function latestResultat(travailId) {
+  const list = state.data.resultats
+    .filter((r) => r.travailId === travailId)
+    .sort((a, b) => (b.calculeLe || 0) - (a.calculeLe || 0));
+  if (list.length) return list[0];
+  if (state.lastResultat && state.lastResultat.travailId === travailId) return state.lastResultat;
+  return null;
+}
+
+function canManageProject(projet) {
+  return Boolean(projet && (projet.proprietaireId === state.user.id || isAdmin()));
+}
+
+function canDeletePoint(point, projet) {
+  return Boolean(point && (
+    point.auteurId === state.user.id
+    || isAdmin()
+    || (projet && projet.proprietaireId === state.user.id)
+  ));
+}
+
+function canDeleteTravail(travail, projet) {
+  return Boolean(travail && (
+    travail.auteurId === state.user.id
+    || isAdmin()
+    || (projet && projet.proprietaireId === state.user.id)
+  ));
+}
+
+function fmtRapport(rapport) {
+  if (rapport === null || rapport === undefined) return '∞ (fermeture nulle)';
+  const n = Number(rapport);
+  if (!Number.isFinite(n) || n > 1e9) return '∞ (fermeture nulle)';
+  return `1 / ${formatDecimal(Math.round(n), 0)}`;
+}
+
+function renderProjects() {
+  const projets = [...state.data.projets]
+    .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+  const active = state.activeProjectId ? projectById(state.activeProjectId) : null;
+  if (state.activeProjectId && !active) {
+    state.activeProjectId = null;
+    state.openTravailId = null;
+  }
+  if (active) return renderProjectDetail(active);
+
+  return `
+  <div class="view-inner">
+    <div class="view-head">
+      <div>
+        <h1>Projets topographiques</h1>
+        <p class="muted">Points connus, cheminements encadrés ou fermés et compensation de Bowditch — calculés dans le navigateur avec le même moteur que l’application mobile.</p>
+      </div>
+      <button type="button" class="btn btn-primary" data-action="toggle-project-form">
+        ${icon(state.projectFormOpen ? 'close' : 'plus')} ${state.projectFormOpen ? 'Fermer' : 'Nouveau projet'}
+      </button>
+    </div>
+
+    ${state.projectFormOpen ? renderProjectForm() : ''}
+
+    ${projets.length
+      ? `<div class="topo-projects">${projets.map((p) => renderProjectCard(p)).join('')}</div>`
+      : renderEmpty('Aucun projet', 'Créez votre premier projet topographique pour saisir des points connus et calculer des cheminements.')}
+  </div>`;
+}
+
+function renderProjectForm() {
+  return `
+  <form id="project-form" class="card pad form topo-form" novalidate>
+    <div class="card-title">
+      <h2>Nouveau projet</h2>
+      <p class="muted small">Un projet regroupe des points connus (X, Y, Z) et des cheminements rattachés à un fuseau UTM et une référence altimétrique.</p>
+    </div>
+    <label class="field"><span>Nom du projet *</span>
+      <input id="project-nom" name="nom" type="text" maxlength="120" required placeholder="Ex. Lotissement Les Palmiers — voirie" />
+    </label>
+    <label class="field"><span>Description</span>
+      <textarea id="project-description" name="description" maxlength="500" rows="2" placeholder="Localisation, objet des travaux, remarques…"></textarea>
+    </label>
+    <div class="grid-2">
+      <label class="field"><span>Fuseau UTM *</span>
+        <select id="project-fuseau" name="fuseauUtm">
+          ${FUSEAUX_UTM.map((f) => `<option value="${f}">${esc(FUSEAU_LABELS[f])}</option>`).join('')}
+        </select>
+      </label>
+      <label class="field"><span>Référence altimétrique *</span>
+        <select id="project-reference" name="referenceZ">
+          ${Object.keys(REF_Z_LABELS).map((k) => `<option value="${k}">${esc(REF_Z_LABELS[k])}</option>`).join('')}
+        </select>
+      </label>
+      <label class="field"><span>Altitude de référence Z0 (m)</span>
+        <input id="project-zref" name="zReference" type="text" inputmode="decimal" placeholder="Obligatoire si Z relatif — ex. 300" />
+        <small class="muted">Nécessaire lorsque la référence est « Z relatif ».</small>
+      </label>
+      <div class="field"><span>Origine du repère (facultatif)</span>
+        <div class="row gap-8">
+          <input id="project-origine-x" name="origineX" type="text" inputmode="decimal" placeholder="X0" aria-label="Origine X" />
+          <input id="project-origine-y" name="origineY" type="text" inputmode="decimal" placeholder="Y0" aria-label="Origine Y" />
+        </div>
+      </div>
+      <label class="field"><span>Tolérance absolue (cm) *</span>
+        <input id="project-tol-cm" name="toleranceCm" type="text" inputmode="decimal" value="2" required />
+        <small class="muted">Plafond de fermeture tolérée sur un cheminement.</small>
+      </label>
+      <label class="field"><span>Tolérance relative (1 / N) *</span>
+        <input id="project-tol-denom" name="toleranceRelativeDenominateur" type="text" inputmode="numeric" value="10000" required />
+        <small class="muted">Ex. 10 000 → tolérance = longueur / 10 000.</small>
+      </label>
+    </div>
+    <div class="row gap-8 wrap">
+      <button class="btn btn-primary" type="submit">${icon('check')} Créer le projet</button>
+      <button class="btn btn-ghost" type="button" data-action="toggle-project-form">Annuler</button>
+    </div>
+  </form>`;
+}
+
+function renderProjectCard(p) {
+  const owner = userById(p.proprietaireId);
+  const nbPoints = state.data.points.filter((x) => x.projetId === p.id).length;
+  const nbTravaux = state.data.travaux.filter((x) => x.projetId === p.id).length;
+  const zRef = p.referenceZ === 'relatif' && p.zReference !== null && p.zReference !== undefined
+    ? ` · Z0 ${formatDecimal(p.zReference, 3)} m` : '';
+  return `
+  <article class="card topo-project-card">
+    <div class="topo-project-head">
+      <div class="topo-project-title">
+        <span class="topo-project-ic">${icon('folder')}</span>
+        <div>
+          <h3>${esc(p.nom)}</h3>
+          <p class="muted small">${esc(p.description || 'Pas de description.')}</p>
+        </div>
+      </div>
+      <button type="button" class="btn btn-sm btn-soft" data-action="open-project" data-id="${esc(p.id)}">Ouvrir ${icon('back')}</button>
+    </div>
+    <div class="topo-meta">
+      <span class="badge badge-soft">${esc(FUSEAU_COURT[p.fuseauUtm] || `UTM ${p.fuseauUtm}`)}</span>
+      <span class="badge badge-soft">${esc(REF_Z_COURT[p.referenceZ] || p.referenceZ)}${esc(zRef)}</span>
+      <span class="badge badge-soft">Tol. ${formatDecimal(p.toleranceCm, 2)} cm · 1/${formatDecimal(p.toleranceRelativeDenominateur, 0)}</span>
+    </div>
+    <div class="topo-project-foot">
+      <span class="muted small">${nbPoints} point${nbPoints > 1 ? 's' : ''} · ${nbTravaux} cheminement${nbTravaux > 1 ? 's' : ''} · ${esc(owner ? fullName(owner) : 'Membre')} · ${formatDate(p.updatedAt || p.createdAt)}</span>
+    </div>
+  </article>`;
+}
+
+function renderProjectDetail(projet) {
+  const points = pointsOfProject(projet.id);
+  const travaux = travauxOfProject(projet.id);
+  const mine = canManageProject(projet);
+  const owner = userById(projet.proprietaireId);
+  const tabs = [
+    ['infos', 'Informations'],
+    ['points', `Points (${points.length})`],
+    ['cheminements', `Cheminements (${travaux.length})`],
+  ];
+  return `
+  <div class="view-inner">
+    <div class="topo-back-row">
+      <button type="button" class="btn btn-ghost btn-sm" data-action="back-projects">${icon('back')} Tous les projets</button>
+    </div>
+
+    <section class="card pad topo-hero">
+      <div class="topo-hero-head">
+        <div>
+          <h1>${esc(projet.nom)}</h1>
+          <p class="muted">${esc(projet.description || 'Pas de description.')}</p>
+        </div>
+        ${mine ? `<button type="button" class="btn btn-sm btn-danger-soft" data-action="delete-project" data-id="${esc(projet.id)}">${icon('trash')} Supprimer</button>` : ''}
+      </div>
+      <div class="topo-meta">
+        <span class="badge badge-soft">${esc(FUSEAU_COURT[projet.fuseauUtm] || `UTM ${projet.fuseauUtm}`)}</span>
+        <span class="badge badge-soft">${esc(REF_Z_COURT[projet.referenceZ] || projet.referenceZ)}${projet.referenceZ === 'relatif' && projet.zReference !== null && projet.zReference !== undefined ? ` · Z0 ${formatDecimal(projet.zReference, 3)} m` : ''}</span>
+        <span class="badge badge-soft">Tol. ${formatDecimal(projet.toleranceCm, 2)} cm</span>
+        <span class="badge badge-soft">1 / ${formatDecimal(projet.toleranceRelativeDenominateur, 0)}</span>
+      </div>
+      <p class="muted small">Créé par ${esc(owner ? fullName(owner) : 'un membre')} · mis à jour le ${formatDate(projet.updatedAt || projet.createdAt)}</p>
+    </section>
+
+    <div class="tabs" role="tablist">
+      ${tabs.map(([key, label]) => `<button type="button" class="tab ${state.projectTab === key ? 'active' : ''}" data-action="project-tab" data-tab="${key}" role="tab" aria-selected="${state.projectTab === key ? 'true' : 'false'}">${label}</button>`).join('')}
+    </div>
+
+    ${state.projectTab === 'points' ? renderProjectPoints(projet, points)
+      : state.projectTab === 'cheminements' ? renderProjectTravaux(projet, points, travaux)
+      : renderProjectInfos(projet, points, travaux)}
+  </div>`;
+}
+
+function renderProjectInfos(projet, points, travaux) {
+  const owner = userById(projet.proprietaireId);
+  const conformeCount = travaux.filter((t) => {
+    const r = latestResultat(t.id);
+    return r && r.conforme;
+  }).length;
+  const z0 = projet.referenceZ === 'relatif' && projet.zReference !== null && projet.zReference !== undefined
+    ? ` — Z0 = ${formatDecimal(projet.zReference, 3)} m` : '';
+  return `
+  <section class="stats-grid topo-stats">
+    <div class="card stat-card"><span>Points</span><strong>${points.length}</strong><small>points connus</small></div>
+    <div class="card stat-card"><span>Cheminements</span><strong>${travaux.length}</strong><small>travaux calculés</small></div>
+    <div class="card stat-card"><span>Conformes</span><strong>${conformeCount}</strong><small>fermeture ≤ tolérance</small></div>
+  </section>
+
+  <section class="card pad topo-panel">
+    <div class="card-title">
+      <h2>Paramètres du projet</h2>
+      <p class="muted small">Utilisés par défaut pour chaque nouveau cheminement du projet.</p>
+    </div>
+    <dl class="topo-dl">
+      <div><dt>Propriétaire</dt><dd>${esc(owner ? fullName(owner) : 'Membre')}</dd></div>
+      <div><dt>Système de coordonnées</dt><dd>${esc(FUSEAU_COURT[projet.fuseauUtm] || `UTM ${projet.fuseauUtm}`)}</dd></div>
+      <div><dt>Référence altimétrique</dt><dd>${esc(REF_Z_LABELS[projet.referenceZ] || projet.referenceZ)}${esc(z0)}</dd></div>
+      <div><dt>Tolérance absolue</dt><dd>${formatDecimal(projet.toleranceCm, 2)} cm</dd></div>
+      <div><dt>Tolérance relative</dt><dd>1 / ${formatDecimal(projet.toleranceRelativeDenominateur, 0)} (longueur du cheminement)</dd></div>
+      <div><dt>Origine du repère</dt><dd>${projet.origineX !== null && projet.origineX !== undefined ? `X0 = ${formatDecimal(projet.origineX, 3)} m · Y0 = ${formatDecimal(projet.origineY, 3)} m` : 'Non renseignée'}</dd></div>
+    </dl>
+  </section>
+
+  <section class="card pad topo-panel">
+    <div class="card-title"><h2>Déroulé conseillé</h2></div>
+    <ol class="topo-steps">
+      <li><strong>Saisir les points connus</strong> — bornes, repères ou stations avec X, Y, Z (et la précision si elle est connue).</li>
+      <li><strong>Créer le cheminement</strong> — encadré entre deux points connus, ou fermé en boucle ; angles en grades, distances en mètres.</li>
+      <li><strong>Lire le calcul</strong> — gisements, dX/dY, fermeture (fX, fY), tolérances, conformité et stations compensées par Bowditch.</li>
+    </ol>
+    <div class="row gap-8 wrap">
+      <button type="button" class="btn btn-soft" data-action="project-tab" data-tab="points">${icon('pin')} Gérer les points</button>
+      <button type="button" class="btn btn-primary" data-action="project-tab" data-tab="cheminements">${icon('route')} Ouvrir les cheminements</button>
+    </div>
+  </section>`;
+}
+
+function renderProjectPoints(projet, points) {
+  const me = state.user;
+  const d = state.pointDraft;
+  const panel = state.projectPanel === 'point';
+  return `
+  <section class="card pad topo-panel">
+    <div class="admin-panel-head">
+      <div>
+        <h2>Points connus (${points.length})</h2>
+        <p class="muted small">Tout nouveau point est créé « Non vérifié » et doit être contrôlé par un autre membre que son auteur.</p>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" data-action="toggle-project-panel" data-panel="point">${icon(panel ? 'close' : 'plus')} ${panel ? 'Fermer' : 'Ajouter un point'}</button>
+    </div>
+    ${panel ? `
+    <form id="point-form" class="form topo-subform" novalidate>
+      <div class="grid-3">
+        <label class="field"><span>Code du point *</span><input id="point-code" data-point-field="code" type="text" maxlength="40" required placeholder="Ex. BORNE-1" value="${esc(d.code)}" /></label>
+        <label class="field"><span>X (Est, m) *</span><input id="point-x" data-point-field="x" type="text" inputmode="decimal" required placeholder="450000.000" value="${esc(d.x)}" /></label>
+        <label class="field"><span>Y (Nord, m) *</span><input id="point-y" data-point-field="y" type="text" inputmode="decimal" required placeholder="1350000.000" value="${esc(d.y)}" /></label>
+        <label class="field"><span>Z (m) *</span><input id="point-z" data-point-field="z" type="text" inputmode="decimal" required placeholder="300.000" value="${esc(d.z)}" /></label>
+        <label class="field"><span>Précision (cm)</span><input id="point-precision" data-point-field="precisionCm" type="text" inputmode="decimal" placeholder="Facultatif" value="${esc(d.precisionCm)}" /></label>
+        <label class="field"><span>Méthode d’obtention</span><input id="point-methode" data-point-field="methode" type="text" maxlength="120" placeholder="GNSS statique, station totale…" value="${esc(d.methode)}" /></label>
+      </div>
+      <p class="muted small">Coordonnées enregistrées dans le système du projet : ${esc(FUSEAU_COURT[projet.fuseauUtm] || `UTM ${projet.fuseauUtm}`)} · ${esc(REF_Z_COURT[projet.referenceZ] || projet.referenceZ)}.</p>
+      <div class="row gap-8 wrap">
+        <button class="btn btn-primary" type="submit">${icon('check')} Enregistrer le point</button>
+        <button class="btn btn-ghost" type="button" data-action="toggle-project-panel" data-panel="point">Annuler</button>
+      </div>
+    </form>` : ''}
+  </section>
+
+  ${points.length ? `
+  <div class="table-wrap">
+    <table class="table topo-table">
+      <thead><tr><th>Code</th><th class="right">X (m)</th><th class="right">Y (m)</th><th class="right">Z (m)</th><th>Précision</th><th>Méthode</th><th>Statut</th><th>Auteur</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+        ${points.map((p) => {
+          const auteur = userById(p.auteurId);
+          const verif = p.verifieParId ? userById(p.verifieParId) : null;
+          const verified = p.statut === 'Vérifié';
+          const canVerify = p.auteurId !== me.id && !(verified && p.verifieParId === me.id);
+          const canDel = canDeletePoint(p, projet);
+          const precision = p.precisionCm !== null && p.precisionCm !== undefined ? `${formatDecimal(p.precisionCm, 2)} cm` : '—';
+          return `
+          <tr>
+            <td><strong>${esc(p.code)}</strong></td>
+            <td class="right mono">${formatDecimal(p.x, 3)}</td>
+            <td class="right mono">${formatDecimal(p.y, 3)}</td>
+            <td class="right mono">${formatDecimal(p.z, 3)}</td>
+            <td class="mono">${precision}</td>
+            <td class="muted small">${esc(p.methode || '—')}</td>
+            <td>
+              <span class="badge ${verified ? 'badge-ok' : 'badge-soft'}">${verified ? 'Vérifié' : 'Non vérifié'}</span>
+              ${verified && verif ? `<small class="muted topo-verif">par ${esc(fullName(verif))}</small>` : ''}
+            </td>
+            <td class="muted small">${esc(auteur ? fullName(auteur) : '—')}</td>
+            <td class="right">
+              <div class="row gap-6 topo-actions">
+                ${canVerify ? `<button type="button" class="btn btn-sm btn-soft" data-action="verify-point" data-id="${esc(p.id)}">${icon('check')} ${verified ? 'Re-vérifier' : 'Vérifier'}</button>` : ''}
+                ${canDel ? `<button type="button" class="btn btn-sm btn-danger-soft" data-action="delete-point" data-id="${esc(p.id)}" aria-label="Supprimer le point ${esc(p.code)}">${icon('trash')}</button>` : ''}
+              </div>
+            </td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>
+  </div>` : renderEmpty('Aucun point connu', 'Ajoutez au moins un point (deux pour un cheminement encadré) avec ses coordonnées X, Y et Z.')}`;
+}
+
+function renderProjectTravaux(projet, points, travaux) {
+  const open = state.openTravailId ? travaux.find((t) => t.id === state.openTravailId) : null;
+  const panel = state.projectPanel === 'cheminement';
+  return `
+  ${open ? renderTravailDetail(projet, open) : ''}
+
+  <section class="card pad topo-panel">
+    <div class="admin-panel-head">
+      <div>
+        <h2>Cheminements (${travaux.length})</h2>
+        <p class="muted small">Angles en grades (400 g = tour complet), gisements depuis le Nord, distances en mètres. Compensation proportionnelle aux distances (Bowditch).</p>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" data-action="toggle-project-panel" data-panel="cheminement">${icon(panel ? 'close' : 'plus')} ${panel ? 'Fermer' : 'Nouveau cheminement'}</button>
+    </div>
+    ${panel ? renderCheminementForm(projet, points) : ''}
+  </section>
+
+  ${travaux.length
+    ? `<ul class="topo-travaux">${travaux.map((t) => renderTravailCard(projet, t)).join('')}</ul>`
+    : renderEmpty('Aucun cheminement', 'Créez un cheminement encadré (départ et arrivée connus) ou fermé (boucle) pour calculer fermeture, tolérances et stations compensées.')}`;
+}
+
+function renderCheminementForm(projet, points) {
+  const d = state.cheminementDraft;
+  const optionsPoints = (selected) => points
+    .map((p) => `<option value="${esc(p.id)}" ${p.id === selected ? 'selected' : ''}>${esc(p.code)} (${formatDecimal(p.x, 2)} ; ${formatDecimal(p.y, 2)})</option>`)
+    .join('');
+  return `
+  <form id="cheminement-form" class="form topo-subform" novalidate>
+    <div class="grid-2">
+      <label class="field"><span>Nom du cheminement *</span>
+        <input id="cheminement-nom" type="text" maxlength="120" required placeholder="Ex. Cheminement BORNE-A → BORNE-B" value="${esc(d.nom)}" />
+      </label>
+      <label class="field"><span>Type de cheminement *</span>
+        <select id="cheminement-type">
+          ${Object.keys(TYPE_CHEMINEMENT_LABELS).map((k) => `<option value="${k}" ${d.type === k ? 'selected' : ''}>${esc(TYPE_CHEMINEMENT_LABELS[k])}</option>`).join('')}
+        </select>
+      </label>
+      <label class="field"><span>Gisement initial (grades) *</span>
+        <input id="cheminement-gisement" type="text" inputmode="decimal" required placeholder="0 à 400" value="${esc(d.gisementInitialG)}" />
+        <small class="muted">Gisement du premier tronçon depuis le Nord (sens horaire), de 0 à 400 g.</small>
+      </label>
+      <label class="field"><span>Sens des angles horizontaux *</span>
+        <select id="cheminement-sens">
+          ${Object.keys(SENS_ANGLES_LABELS).map((k) => `<option value="${k}" ${d.sensAngles === k ? 'selected' : ''}>${esc(SENS_ANGLES_LABELS[k])}</option>`).join('')}
+        </select>
+      </label>
+      <label class="field"><span>Point de départ${d.type === 'encadre' ? ' *' : ''}</span>
+        <select id="cheminement-depart">
+          <option value="">— ${d.type === 'encadre' ? 'Choisir un point' : 'Aucun (origine 0 ; 0)'} —</option>
+          ${optionsPoints(d.pointDepartId)}
+        </select>
+      </label>
+      ${d.type === 'encadre' ? `<label class="field"><span>Point d’arrivée *</span>
+        <select id="cheminement-arrivee">
+          <option value="">— Choisir un point —</option>
+          ${optionsPoints(d.pointArriveeId)}
+        </select>
+      </label>` : ''}
+    </div>
+    ${d.type === 'encadre' && points.length < 2 ? `<div class="alert alert-warn">Un cheminement encadré exige deux points connus distincts dans ce projet. Ajoutez d’abord des points dans l’onglet « Points ».</div>` : ''}
+    <div class="topo-obs-head">
+      <h3>Observations (${d.observations.length}/${OBS_MAX})</h3>
+      <button type="button" class="btn btn-sm btn-soft" data-action="add-observation" ${d.observations.length >= OBS_MAX ? 'disabled' : ''}>${icon('plus')} Ajouter une station</button>
+    </div>
+    <div class="topo-obs-list">
+      ${d.observations.map((o, i) => `
+      <div class="topo-obs-row">
+        <span class="topo-obs-num">${i + 1}</span>
+        <label class="field"><span>Station *</span><input id="obs-station-${i}" data-obs-field="station" data-obs-index="${i}" type="text" maxlength="40" placeholder="P${i + 1}" value="${esc(o.station)}" /></label>
+        <label class="field"><span>Angle horizontal (g) *</span><input id="obs-angle-${i}" data-obs-field="angleG" data-obs-index="${i}" type="text" inputmode="decimal" placeholder="100.0000" value="${esc(o.angleG)}" /></label>
+        <label class="field"><span>Distance (m) *</span><input id="obs-distance-${i}" data-obs-field="distanceM" data-obs-index="${i}" type="text" inputmode="decimal" placeholder="100.000" value="${esc(o.distanceM)}" /></label>
+        <button type="button" class="icon-btn topo-obs-del" data-action="remove-observation" data-index="${i}" aria-label="Supprimer la station ${i + 1}" ${d.observations.length <= 1 ? 'disabled' : ''}>${icon('trash')}</button>
+      </div>`).join('')}
+    </div>
+    <p class="muted small">Chaque ligne décrit le tronçon qui suit la station : l’angle est appliqué au gisement précédent (à droite : + angle, à gauche : − angle), puis le tronçon est tracé avec la distance saisie.</p>
+    <div class="row gap-8 wrap">
+      <button class="btn btn-primary" type="submit">${icon('calc')} Calculer le cheminement</button>
+      <button class="btn btn-ghost" type="button" data-action="toggle-project-panel" data-panel="cheminement">Annuler</button>
+    </div>
+  </form>`;
+}
+
+function renderTravailCard(projet, t) {
+  const res = latestResultat(t.id);
+  const auteur = userById(t.auteurId);
+  const depart = t.pointDepartId ? state.data.points.find((p) => p.id === t.pointDepartId) : null;
+  const arrivee = t.pointArriveeId ? state.data.points.find((p) => p.id === t.pointArriveeId) : null;
+  const canDel = canDeleteTravail(t, projet);
+  const isOpen = state.openTravailId === t.id;
+  const trajet = t.type === 'encadre'
+    ? (depart && arrivee ? `${esc(depart.code)} → ${esc(arrivee.code)}` : 'points manquants')
+    : (depart ? `boucle depuis ${esc(depart.code)}` : 'boucle fermée');
+  return `
+  <li class="card topo-travail-card ${isOpen ? 'is-open' : ''}">
+    <div class="topo-travail-head">
+      <div>
+        <div class="row gap-6 wrap">
+          <strong>${esc(t.nom)}</strong>
+          <span class="badge badge-soft">${esc(TYPE_CHEMINEMENT_COURT[t.type] || t.type)}</span>
+          ${res ? `<span class="badge ${res.conforme ? 'badge-ok' : 'badge-danger'}">${res.conforme ? 'Conforme' : 'Hors tolérance'}</span>` : ''}
+        </div>
+        <p class="muted small">${esc(auteur ? fullName(auteur) : 'Membre')} · ${formatDate(t.createdAt)} · ${trajet} · ${t.observations.length} station${t.observations.length > 1 ? 's' : ''}</p>
+      </div>
+      <div class="row gap-6 wrap topo-travail-actions">
+        <button type="button" class="btn btn-sm ${isOpen ? 'btn-outline' : 'btn-soft'}" data-action="open-travail" data-id="${esc(t.id)}">${icon('calc')} ${isOpen ? 'Masquer' : 'Voir le calcul'}</button>
+        <button type="button" class="btn btn-sm btn-ghost" data-action="recalc-travail" data-id="${esc(t.id)}">Recalculer</button>
+        ${canDel ? `<button type="button" class="btn btn-sm btn-danger-soft" data-action="delete-travail" data-id="${esc(t.id)}" aria-label="Supprimer le cheminement">${icon('trash')}</button>` : ''}
+      </div>
+    </div>
+    ${res ? `<div class="topo-travail-meta">
+      <span><small>Longueur</small><strong>${formatDecimal(res.sommeDistances, 3)} m</strong></span>
+      <span><small>Fermeture</small><strong>${formatDecimal(res.fermetureM, 4)} m</strong></span>
+      <span><small>Tolérance</small><strong>${formatDecimal(res.toleranceM, 4)} m</strong></span>
+      <span><small>Rapport</small><strong>${fmtRapport(res.rapportFermeture)}</strong></span>
+    </div>` : ''}
+  </li>`;
+}
+
+function renderTravailDetail(projet, t) {
+  const res = latestResultat(t.id);
+  const depart = t.pointDepartId ? state.data.points.find((p) => p.id === t.pointDepartId) : null;
+  const arrivee = t.pointArriveeId ? state.data.points.find((p) => p.id === t.pointArriveeId) : null;
+  if (!res) {
+    return `
+    <section class="card pad topo-panel topo-result" id="travail-detail">
+      <div class="admin-panel-head">
+        <div>
+          <h2>${esc(t.nom)}</h2>
+          <p class="muted small">Aucun résultat enregistré pour ce cheminement. Utilisez « Recalculer » pour relancer le calcul à partir des points actuels.</p>
+        </div>
+        <div class="row gap-6 wrap">
+          <button type="button" class="btn btn-sm btn-soft" data-action="recalc-travail" data-id="${esc(t.id)}">Recalculer</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-action="open-travail" data-id="${esc(t.id)}">${icon('close')} Fermer</button>
+        </div>
+      </div>
+    </section>`;
+  }
+  const conforme = Boolean(res.conforme);
+  const calcBy = userById(res.calculeParId);
+  const trajet = t.type === 'encadre' && depart && arrivee ? ` · ${esc(depart.code)} → ${esc(arrivee.code)}` : '';
+  return `
+  <section class="card pad topo-panel topo-result" id="travail-detail">
+    <div class="admin-panel-head">
+      <div>
+        <div class="row gap-8 wrap"><h2>${esc(t.nom)}</h2><span class="badge ${conforme ? 'badge-ok' : 'badge-danger'}">${conforme ? 'Conforme' : 'Hors tolérance'}</span></div>
+        <p class="muted small">${esc(TYPE_CHEMINEMENT_LABELS[t.type] || t.type)} · ${esc(SENS_ANGLES_LABELS[t.sensAngles] || t.sensAngles)} · gisement initial ${formatDecimal(t.gisementInitialG, 4)} g${trajet}${calcBy ? ` · calculé par ${esc(fullName(calcBy))} le ${formatDate(res.calculeLe)}` : ''}</p>
+      </div>
+      <div class="row gap-6 wrap">
+        <button type="button" class="btn btn-sm btn-soft" data-action="recalc-travail" data-id="${esc(t.id)}">Recalculer</button>
+        <button type="button" class="btn btn-sm btn-ghost" data-action="open-travail" data-id="${esc(t.id)}">${icon('close')} Fermer</button>
+      </div>
+    </div>
+
+    <div class="topo-kpis">
+      <div class="topo-kpi"><span>Longueur totale</span><strong>${formatDecimal(res.sommeDistances, 3)} m</strong></div>
+      <div class="topo-kpi"><span>Fermeture fX</span><strong>${formatDecimal(res.fx, 4)} m</strong></div>
+      <div class="topo-kpi"><span>Fermeture fY</span><strong>${formatDecimal(res.fy, 4)} m</strong></div>
+      <div class="topo-kpi"><span>Fermeture linéaire</span><strong>${formatDecimal(res.fermetureM, 4)} m</strong></div>
+      <div class="topo-kpi"><span>Tolérance admise</span><strong>${formatDecimal(res.toleranceM, 4)} m</strong></div>
+      <div class="topo-kpi"><span>Rapport de fermeture</span><strong>${fmtRapport(res.rapportFermeture)}</strong></div>
+      <div class="topo-kpi"><span>Conformité</span><strong class="${conforme ? 'ok' : 'ko'}">${conforme ? 'Conforme' : 'Non conforme'}</strong></div>
+    </div>
+    <p class="muted small">Tolérance = min(${formatDecimal(projet.toleranceCm, 2)} cm ; longueur / ${formatDecimal(projet.toleranceRelativeDenominateur, 0)}) = ${formatDecimal(res.toleranceM, 4)} m. Compensation Bowditch : vX = −fX × d / Σd, vY = −fY × d / Σd.</p>
+
+    <div class="table-wrap">
+      <table class="table topo-table topo-stations">
+        <thead>
+          <tr>
+            <th>Station</th>
+            <th class="right">Gisement (g)</th>
+            <th class="right">Angle (g)</th>
+            <th class="right">Distance (m)</th>
+            <th class="right">dX (m)</th>
+            <th class="right">dY (m)</th>
+            <th class="right">X brut (m)</th>
+            <th class="right">Y brut (m)</th>
+            <th class="right">Corr. X (m)</th>
+            <th class="right">Corr. Y (m)</th>
+            <th class="right">X compensé (m)</th>
+            <th class="right">Y compensé (m)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${(res.stations || []).map((s) => `
+          <tr>
+            <td><strong>${esc(s.station)}</strong></td>
+            <td class="right mono">${formatDecimal(s.gisementG, 4)}</td>
+            <td class="right mono">${formatDecimal(s.angleG, 4)}</td>
+            <td class="right mono">${formatDecimal(s.distanceM, 3)}</td>
+            <td class="right mono">${formatDecimal(s.dx, 4)}</td>
+            <td class="right mono">${formatDecimal(s.dy, 4)}</td>
+            <td class="right mono">${formatDecimal(s.x, 4)}</td>
+            <td class="right mono">${formatDecimal(s.y, 4)}</td>
+            <td class="right mono">${formatDecimal(s.correctionX, 5)}</td>
+            <td class="right mono">${formatDecimal(s.correctionY, 5)}</td>
+            <td class="right mono"><strong>${formatDecimal(s.xCompense, 4)}</strong></td>
+            <td class="right mono"><strong>${formatDecimal(s.yCompense, 4)}</strong></td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted small">Départ : X = ${formatDecimal(res.xDepart, 4)} m · Y = ${formatDecimal(res.yDepart, 4)} m → Arrivée compensée : X = ${formatDecimal(res.xArriveeCompense, 4)} m · Y = ${formatDecimal(res.yArriveeCompense, 4)} m.</p>
+  </section>`;
+}
+
 async function routeClick(action, el) {
   const id = el.dataset.id || '';
   switch (action) {
@@ -3144,6 +4767,141 @@ async function routeClick(action, el) {
       break;
     }
 
+    // ---- projets & topographie
+
+    case 'toggle-project-form':
+      state.projectFormOpen = !state.projectFormOpen;
+      render();
+      break;
+
+    case 'open-project':
+      state.activeProjectId = id;
+      state.projectTab = 'infos';
+      state.projectPanel = null;
+      state.pointDraft = emptyPointDraft();
+      state.cheminementDraft = emptyCheminementDraft();
+      state.openTravailId = null;
+      state.lastResultat = null;
+      render();
+      try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch { window.scrollTo(0, 0); }
+      break;
+
+    case 'back-projects':
+      state.activeProjectId = null;
+      state.projectTab = 'infos';
+      state.projectPanel = null;
+      state.openTravailId = null;
+      render();
+      break;
+
+    case 'project-tab':
+      state.projectTab = el.dataset.tab || 'infos';
+      if (state.projectTab !== 'cheminements') state.openTravailId = null;
+      render();
+      break;
+
+    case 'toggle-project-panel': {
+      const panel = el.dataset.panel;
+      state.projectPanel = state.projectPanel === panel ? null : panel;
+      if (panel === 'point') state.pointDraft = emptyPointDraft();
+      if (panel === 'cheminement') state.cheminementDraft = emptyCheminementDraft();
+      render();
+      break;
+    }
+
+    case 'add-observation': {
+      const obs = state.cheminementDraft.observations;
+      if (obs.length < OBS_MAX) {
+        const n = obs.length + 1;
+        obs.push({ station: `P${n}`, angleG: '', distanceM: '' });
+        render();
+        const input = document.getElementById(`obs-distance-${n - 1}`);
+        if (input) input.focus();
+      }
+      break;
+    }
+
+    case 'remove-observation': {
+      const idx = Number(el.dataset.index);
+      const obs = state.cheminementDraft.observations;
+      if (Number.isInteger(idx) && idx >= 0 && obs.length > 1 && idx < obs.length) {
+        obs.splice(idx, 1);
+        render();
+      }
+      break;
+    }
+
+    case 'open-travail':
+      if (state.openTravailId === id) {
+        state.openTravailId = null;
+        render();
+      } else {
+        state.openTravailId = id;
+        state.projectTab = 'cheminements';
+        render();
+        const detail = document.getElementById('travail-detail');
+        if (detail) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      break;
+
+    case 'recalc-travail': {
+      const res = await store.recalculerTravail(id);
+      state.lastResultat = res;
+      state.openTravailId = id;
+      state.projectTab = 'cheminements';
+      toast('Cheminement recalculé avec les points actuels.', 'success');
+      render();
+      break;
+    }
+
+    case 'verify-point':
+      await store.verifyPoint(id);
+      toast('Point vérifié.', 'success');
+      break;
+
+    case 'delete-point': {
+      const ok = await confirmAction({
+        title: 'Supprimer ce point ?',
+        message: 'Le point sera retiré du projet. Les résultats déjà enregistrés sont conservés, mais les cheminements qui utilisent ce point ne pourront plus être recalculés.',
+        confirmText: 'Supprimer',
+      });
+      if (!ok) break;
+      await store.deletePoint(id);
+      toast('Point supprimé.', 'success');
+      break;
+    }
+
+    case 'delete-travail': {
+      const ok = await confirmAction({
+        title: 'Supprimer ce cheminement ?',
+        message: 'Le cheminement et tous ses résultats de calcul seront définitivement supprimés.',
+        confirmText: 'Supprimer',
+      });
+      if (!ok) break;
+      if (state.openTravailId === id) state.openTravailId = null;
+      await store.deleteTravail(id);
+      toast('Cheminement supprimé.', 'success');
+      break;
+    }
+
+    case 'delete-project': {
+      const ok = await confirmAction({
+        title: 'Supprimer ce projet ?',
+        message: 'Le projet, ses points, ses cheminements et leurs résultats seront définitivement supprimés.',
+        confirmText: 'Supprimer',
+      });
+      if (!ok) break;
+      await store.deleteProject(id);
+      state.activeProjectId = null;
+      state.projectTab = 'infos';
+      state.projectPanel = null;
+      state.openTravailId = null;
+      state.lastResultat = null;
+      toast('Projet supprimé.', 'success');
+      render();
+      break;
+    }
+
     default:
       break;
   }
@@ -3192,6 +4950,24 @@ document.addEventListener('input', (event) => {
   if (t.dataset.annonceField) {
     state.annonceDraft[t.dataset.annonceField] = t.value;
     updateAnnonceButton();
+    return;
+  }
+  if (t.dataset.pointField) {
+    state.pointDraft[t.dataset.pointField] = t.value;
+    return;
+  }
+  if (t.dataset.obsField) {
+    const idx = Number(t.dataset.obsIndex);
+    const obs = state.cheminementDraft.observations[idx];
+    if (obs) obs[t.dataset.obsField] = t.value;
+    return;
+  }
+  if (t.id === 'cheminement-nom') {
+    state.cheminementDraft.nom = t.value;
+    return;
+  }
+  if (t.id === 'cheminement-gisement') {
+    state.cheminementDraft.gisementInitialG = t.value;
   }
 });
 
@@ -3205,6 +4981,24 @@ document.addEventListener('change', (event) => {
   if (t.dataset && t.dataset.profileField) {
     if (!state.profileDraft) state.profileDraft = draftFromUser(state.user);
     state.profileDraft[t.dataset.profileField] = t.value;
+    return;
+  }
+  if (t.id === 'cheminement-type') {
+    state.cheminementDraft.type = t.value === 'ferme' ? 'ferme' : 'encadre';
+    if (state.cheminementDraft.type === 'ferme') state.cheminementDraft.pointArriveeId = '';
+    render();
+    return;
+  }
+  if (t.id === 'cheminement-sens') {
+    state.cheminementDraft.sensAngles = t.value === 'gauche' ? 'gauche' : 'droite';
+    return;
+  }
+  if (t.id === 'cheminement-depart') {
+    state.cheminementDraft.pointDepartId = t.value;
+    return;
+  }
+  if (t.id === 'cheminement-arrivee') {
+    state.cheminementDraft.pointArriveeId = t.value;
   }
 });
 
@@ -3327,6 +5121,80 @@ async function handleSubmit(form) {
       saveFirebaseConfig(raw);
       toast('Configuration enregistrée. Rechargement du site…', 'success');
       setTimeout(() => location.reload(), 600);
+      return;
+    }
+
+    case 'project-form': {
+      const projet = await store.addProject({
+        nom: document.getElementById('project-nom')?.value || '',
+        description: document.getElementById('project-description')?.value || '',
+        fuseauUtm: document.getElementById('project-fuseau')?.value || '',
+        referenceZ: document.getElementById('project-reference')?.value || '',
+        zReference: document.getElementById('project-zref')?.value || '',
+        toleranceCm: document.getElementById('project-tol-cm')?.value || '',
+        toleranceRelativeDenominateur: document.getElementById('project-tol-denom')?.value || '',
+        origineX: document.getElementById('project-origine-x')?.value || '',
+        origineY: document.getElementById('project-origine-y')?.value || '',
+      });
+      state.projectFormOpen = false;
+      if (projet && projet.id) {
+        state.activeProjectId = projet.id;
+        state.projectTab = 'infos';
+        state.projectPanel = null;
+      }
+      toast('Projet créé.', 'success');
+      render();
+      return;
+    }
+
+    case 'point-form': {
+      const projetId = state.activeProjectId;
+      if (!projetId) return;
+      const d = state.pointDraft;
+      const point = await store.addPoint({
+        projetId,
+        code: d.code,
+        x: d.x,
+        y: d.y,
+        z: d.z,
+        precisionCm: d.precisionCm,
+        methode: d.methode,
+      });
+      state.projectPanel = null;
+      state.pointDraft = emptyPointDraft();
+      toast(`Point ${point && point.code ? point.code : ''} enregistré.`.replace(/\s+/g, ' ').trim(), 'success');
+      render();
+      return;
+    }
+
+    case 'cheminement-form': {
+      const projetId = state.activeProjectId;
+      if (!projetId) return;
+      const d = state.cheminementDraft;
+      const res = await store.addTravail({
+        projetId,
+        nom: d.nom,
+        type: d.type,
+        gisementInitialG: d.gisementInitialG,
+        sensAngles: d.sensAngles,
+        pointDepartId: d.pointDepartId || null,
+        pointArriveeId: d.type === 'encadre' ? (d.pointArriveeId || null) : null,
+        observations: d.observations.map((o) => ({
+          station: o.station,
+          angleG: o.angleG,
+          distanceM: o.distanceM,
+        })),
+      });
+      const resultat = res && res.resultat ? res.resultat : null;
+      state.projectPanel = null;
+      state.cheminementDraft = emptyCheminementDraft();
+      state.openTravailId = res && res.travail ? res.travail.id : null;
+      state.lastResultat = resultat;
+      if (resultat && resultat.conforme) toast('Cheminement calculé : conforme.', 'success');
+      else toast('Cheminement calculé : hors tolérance.', 'info');
+      render();
+      const detail = document.getElementById('travail-detail');
+      if (detail) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
 

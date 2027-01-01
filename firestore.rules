@@ -101,6 +101,126 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // ------------------------------------------------------------------
+    // Projets topographiques, points connus, cheminements et résultats
+    // ------------------------------------------------------------------
+
+    function proprietaireDuProjet(projetId) {
+      return get(/databases/$(database)/documents/projets/$(projetId)).data.proprietaireId;
+    }
+
+    // Projets : visibles par tous les membres actifs ; seul le propriétaire
+    // (ou un administrateur) peut modifier ou supprimer.
+    match /projets/{projetId} {
+      allow read: if isActive();
+      allow create: if isActive()
+        && request.resource.data.proprietaireId == request.auth.uid
+        && request.resource.data.nom is string
+        && request.resource.data.nom.size() > 0
+        && request.resource.data.nom.size() <= 120
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 500
+        && request.resource.data.fuseauUtm in [30, 31]
+        && request.resource.data.referenceZ in ['relatif', 'ellipsoidal']
+        && request.resource.data.toleranceCm is number
+        && request.resource.data.toleranceCm > 0
+        && request.resource.data.toleranceRelativeDenominateur is int
+        && request.resource.data.toleranceRelativeDenominateur > 0
+        && request.resource.data.createdAt is number
+        && request.resource.data.updatedAt is number;
+      allow update: if isActive() && (
+        (resource.data.proprietaireId == request.auth.uid
+          && request.resource.data.proprietaireId == resource.data.proprietaireId
+          && request.resource.data.createdAt == resource.data.createdAt)
+        || isAdmin()
+      );
+      allow delete: if isActive() && (
+        resource.data.proprietaireId == request.auth.uid || isAdmin()
+      );
+    }
+
+    // Points connus : tout nouveau point est « Non vérifié » ; un autre
+    // membre actif peut le vérifier (seuls statut, vérificateur et dates changent).
+    match /points/{pointId} {
+      allow read: if isActive();
+      allow create: if isActive()
+        && request.resource.data.auteurId == request.auth.uid
+        && request.resource.data.statut == 'Non vérifié'
+        && request.resource.data.version == 1
+        && request.resource.data.projetId is string
+        && request.resource.data.code is string
+        && request.resource.data.code.size() > 0
+        && request.resource.data.code.size() <= 40
+        && request.resource.data.x is number
+        && request.resource.data.y is number
+        && request.resource.data.z is number
+        && request.resource.data.systemeCoordonnees is string
+        && request.resource.data.referenceZ in ['relatif', 'ellipsoidal']
+        && request.resource.data.createdAt is number
+        && request.resource.data.updatedAt is number;
+      allow update: if isActive()
+        && request.auth.uid != resource.data.auteurId
+        && request.auth.uid == request.resource.data.verifieParId
+        && request.resource.data.statut == 'Vérifié'
+        && request.resource.data.verifieLe is number
+        && request.resource.data.updatedAt is number
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['statut', 'verifieParId', 'verifieLe', 'updatedAt']);
+      allow delete: if isActive() && (
+        resource.data.auteurId == request.auth.uid
+        || isAdmin()
+        || proprietaireDuProjet(resource.data.projetId) == request.auth.uid
+      );
+    }
+
+    // Cheminements : créés par un membre actif, non modifiables (on en crée
+    // un nouveau ou on recalcule). Le calcul est fait par le moteur topo_core.
+    match /travaux/{travailId} {
+      allow read: if isActive();
+      allow create: if isActive()
+        && request.resource.data.auteurId == request.auth.uid
+        && request.resource.data.projetId is string
+        && request.resource.data.nom is string
+        && request.resource.data.nom.size() > 0
+        && request.resource.data.nom.size() <= 120
+        && request.resource.data.type in ['encadre', 'ferme']
+        && request.resource.data.sensAngles in ['droite', 'gauche']
+        && request.resource.data.gisementInitialG is number
+        && request.resource.data.gisementInitialG >= 0
+        && request.resource.data.gisementInitialG <= 400
+        && request.resource.data.observations is list
+        && request.resource.data.observations.size() > 0
+        && request.resource.data.observations.size() <= 100
+        && request.resource.data.toleranceCm is number
+        && request.resource.data.toleranceRelativeDenominateur is int
+        && request.resource.data.createdAt is number;
+      allow update: if false;
+      allow delete: if isActive() && (
+        resource.data.auteurId == request.auth.uid
+        || isAdmin()
+        || proprietaireDuProjet(resource.data.projetId) == request.auth.uid
+      );
+    }
+
+    // Résultats de calcul horodatés (historique conservé).
+    match /resultats/{resultatId} {
+      allow read: if isActive();
+      allow create: if isActive()
+        && request.resource.data.calculeParId == request.auth.uid
+        && request.resource.data.travailId is string
+        && request.resource.data.projetId is string
+        && request.resource.data.fermetureM is number
+        && request.resource.data.conforme is bool
+        && request.resource.data.stations is list
+        && request.resource.data.calculeLe is number;
+      allow update: if false;
+      allow delete: if isActive() && (
+        isAdmin()
+        || resource.data.calculeParId == request.auth.uid
+        || proprietaireDuProjet(resource.data.projetId) == request.auth.uid
+        || get(/databases/$(database)/documents/travaux/$(resource.data.travailId)).data.auteurId == request.auth.uid
+      );
+    }
+
     // Tout le reste est refusé par défaut.
     match /{document=**} {
       allow read, write: if false;

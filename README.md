@@ -24,6 +24,7 @@ TopoNet-Web/
 │       ├── store.js            Choix Firestore / mode démo
 │       ├── firestore-store.js  Authentification + synchronisation temps réel
 │       ├── local-store.js      Mode démo (données dans le navigateur)
+│       ├── topo.js             Moteur de calcul topographique (cheminements, Bowditch)
 │       └── utils.js            Fonctions utilitaires
 └── README.md
 ```
@@ -36,6 +37,13 @@ TopoNet-Web/
 - **Membres** : annuaire avec recherche et fiche profil détaillée (formation, spécialités, matériel, logiciels, réalisations).
 - **Profil** : édition du profil professionnel, statistiques (publications, abonnés, abonnements, j’aime reçus).
 - **Administration** (rôle `administrateur` uniquement) : tableau de bord, membres (suspendre / réactiver — un membre suspendu voit un écran de blocage et ne peut plus publier, commenter, aimer ni suivre), suppression des publications et commentaires, annonces officielles affichées en haut du fil.
+- **Projets topographiques** (menu **Projets**) :
+  - créer un projet (nom, description, fuseau UTM 30N ou 31N, référence Z relative avec Z0 ou ellipsoïdale, tolérances absolue en cm et relative 1/N, origine du repère facultative) ;
+  - gérer les **points connus** (code, X, Y, Z, précision, méthode) : tout point est créé « Non vérifié » puis peut être **vérifié par un autre membre** que son auteur ;
+  - créer des **cheminements** encadrés (entre deux points connus) ou fermés (boucle), avec gisement initial en grades, sens des angles à droite / à gauche et observations (station, angle horizontal en grades, distance en mètres) ;
+  - obtenir le **calcul complet** : gisements successifs, dX/dY, fermeture fX/fY, fermeture linéaire, longueur totale, tolérances (min de la tolérance absolue et de longueur / N), rapport de fermeture, conformité et tableau des **stations compensées par la méthode de Bowditch** (proportionnelle aux distances) ;
+  - **recalculer** un cheminement (nouveau résultat horodaté, historique conservé) après modification des points.
+  - Le moteur (`assets/js/topo.js`) est le portage JavaScript fidèle de `packages/topo_core` (mêmes conventions : X = Est, Y = Nord, gisement depuis le Nord, angles en grades, 400 g = tour complet).
 - **Deux modes de fonctionnement** :
   - **Mode démo local** (par défaut, sans configuration) : les données restent dans le navigateur (`localStorage`). Pratique pour tester immédiatement, notamment l’espace administrateur.
   - **Mode Firestore** : dès qu’une configuration Firebase est renseignée, les données sont synchronisées en temps réel entre tous les appareils.
@@ -68,7 +76,7 @@ Puis ouvrez <http://localhost:8123> dans votre navigateur.
 
 ## 2 bis. Version autonome en un seul fichier (la plus simple pour GitHub)
 
-Le dossier voisin **`TopoNet-Standalone/`** contient un **unique fichier `index.html`** (≈ 410 Ko) qui réunit tout le site : HTML, CSS, JavaScript, logo, favicon et configuration Firebase. Aucun dossier `assets/` n'est nécessaire : c'est la méthode la plus sûre pour GitHub / Vercel, et elle évite l'écran bloqué sur « Chargement de TopoNet… » lorsque des fichiers manquent.
+Le dossier voisin **`TopoNet-Standalone/`** contient un **unique fichier `index.html`** (≈ 500 Ko) qui réunit tout le site : HTML, CSS, JavaScript, logo, favicon et configuration Firebase. Aucun dossier `assets/` n'est nécessaire : c'est la méthode la plus sûre pour GitHub / Vercel, et elle évite l'écran bloqué sur « Chargement de TopoNet… » lorsque des fichiers manquent.
 
 - **Déploiement** : sur GitHub, déposez ce fichier `index.html` à la racine du dépôt **en remplacement** de l'ancien (Add file → Upload files → glissez `index.html` → Commit changes). Vercel redéploie automatiquement.
 - **Configuration Firebase** : dans ce fichier, le bloc à remplir se trouve **en tête du fichier** (lignes ~9 à 34, recherchez `TOPONET_FIREBASE_CONFIG` avec Ctrl+F) :
@@ -187,7 +195,10 @@ Ces règles garantissent notamment que :
 - seul un administrateur peut suspendre un membre, supprimer les publications / commentaires des autres et publier des annonces ;
 - un utilisateur ne peut pas se donner lui-même le rôle `administrateur` ;
 - un membre suspendu ne peut plus publier, commenter, aimer ni suivre ;
-- chaque utilisateur ne peut modifier que son propre profil (sans changer son rôle ni son statut).
+- chaque utilisateur ne peut modifier que son propre profil (sans changer son rôle ni son statut) ;
+- pour les projets topographiques : seul le propriétaire du projet (ou un administrateur) peut le supprimer ; un point ne peut être vérifié que par un autre membre que son auteur ; les cheminements ne sont pas modifiables (on en crée un nouveau ou on recalcule) ; seuls l’auteur, le propriétaire du projet ou un administrateur peuvent supprimer un point, un cheminement ou un résultat.
+
+> **Important** : après cette mise à jour, pensez à republier `firestore.rules` dans la console Firebase (section 5.3) **avant** d’utiliser les projets en mode Firestore ; sinon les nouvelles collections sont refusées (`permission-denied`).
 
 ### 5.4 Se nommer administrateur
 
@@ -209,8 +220,12 @@ Ces règles garantissent notamment que :
 | `likes` | `<postId>__<uid>` | `postId`, `uid`, `createdAt` |
 | `abonnements` | `<abonneId>__<suiviId>` | `abonneId`, `suiviId`, `createdAt` |
 | `annonces` | auto | `titre`, `contenu`, `auteurId`, `createdAt` |
+| `projets` | auto | `nom`, `description` (≤ 500), `proprietaireId`, `fuseauUtm` (30 / 31), `referenceZ` (`relatif` / `ellipsoidal`), `zReference`, `toleranceCm`, `toleranceRelativeDenominateur`, `origineX`, `origineY`, `createdAt`, `updatedAt` |
+| `points` | auto | `projetId`, `code`, `x`, `y`, `z`, `systemeCoordonnees`, `referenceZ`, `precisionCm`, `methode`, `auteurId`, `statut` (`Non vérifié` / `Vérifié`), `verifieParId`, `verifieLe`, `version`, `createdAt`, `updatedAt` |
+| `travaux` | auto | `projetId`, `nom`, `type` (`encadre` / `ferme`), `gisementInitialG`, `sensAngles` (`droite` / `gauche`), `pointDepartId`, `pointArriveeId`, `toleranceCm`, `toleranceRelativeDenominateur`, `observations` (liste `{ station, angleG, distanceM }`), `auteurId`, `createdAt` |
+| `resultats` | auto | `travailId`, `projetId`, `fx`, `fy`, `fermetureM`, `sommeDistances`, `toleranceM`, `conforme`, `rapportFermeture` (`null` si fermeture nulle), `stations` (liste des stations compensées), `xDepart`, `yDepart`, `xArriveeCompense`, `yArriveeCompense`, `calculeParId`, `calculeLe` |
 
-Les dates `createdAt` sont des nombres (millisecondes depuis le 1er janvier 1970).
+Les dates (`createdAt`, `updatedAt`, `calculeLe`, `verifieLe`) sont des nombres (millisecondes depuis le 1er janvier 1970). Les angles sont en **grades**, les distances et coordonnées en **mètres** (X = Est, Y = Nord).
 
 ---
 
@@ -235,7 +250,8 @@ npx cap open android
 
 ## 8. Notes et limites actuelles
 
-- Le site reprend le **réseau social** de TopoNet (publications, commentaires, likes, abonnements, administration). Les calculs topographiques (cheminements, nivellement, UTM, rapports PDF) restent pour l’instant dans l’application Flutter Android / Windows, qui utilise SQLite en local.
+- Le site reprend le **réseau social** de TopoNet (publications, commentaires, likes, abonnements, administration) et **l’étape 1 des fonctionnalités topographiques** : projets, points connus (avec vérification croisée) et calcul de cheminements encadrés / fermés avec compensation de Bowditch. Restent dans l’application Flutter pour l’instant : nivellement, conversion UTM à partir de coordonnées géographiques, import CSV/TXT, rapports PDF et sauvegarde/restauration.
+- Les cheminements créés en mode Firestore sont enregistrés et calculés dans le navigateur : le résultat est identique à celui de `topo_core` (mêmes formules et mêmes tolérances), mais la base ne recalcule rien elle-même.
 - En mode Firestore, la suppression d’une publication retire la publication du fil ; ses commentaires et likes éventuels ne sont plus affichés (ils ne sont pas supprimés en cascade côté serveur).
 - Les photos et pièces jointes ne sont pas gérées dans cette version.
 - Les clés Firebase web (`apiKey`, etc.) sont publiques par conception ; la protection vient des règles Firestore et de Firebase Authentication.

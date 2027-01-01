@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent
 OUT_DIR = ROOT.parent / "TopoNet-Standalone"
 OUT_FILE = OUT_DIR / "index.html"
 
-MODULES = ["utils", "local-store", "firestore-store", "store", "app"]
+MODULES = ["utils", "topo", "local-store", "firestore-store", "store", "app"]
 
 IMPORT_RE = re.compile(
     r"^\s*import\s*\{([^}]*)\}\s*from\s*['\"]\./([\w.-]+)\.js['\"];?\s*$",
