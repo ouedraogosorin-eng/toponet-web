@@ -776,6 +776,7 @@ textarea { resize: vertical; min-height: 84px; line-height: 1.5; }
 .topo-import-errors { max-height: 200px; overflow: auto; }
 .topo-import-errors ul { margin: 6px 0 0; padding-left: 18px; }
 .topo-import-errors li { margin: 2px 0; }
+.topo-sauvegarde h3 { margin-bottom: 2px; }
 input[type="file"] {
   width: 100%; padding: 10px 13px; border-radius: 12px; border: 1px solid var(--line-strong);
   background: var(--surface-2); color: var(--ink); font-size: 0.93rem;
@@ -2254,6 +2255,135 @@ function genererRapportPdf(d) {
 return { nomFichierRapport: nomFichierRapport, genererRapportPdf: genererRapportPdf };
 })();
 
+__toponetModules["sauvegarde"] = (function () {
+"use strict";
+// Sauvegarde chiffree (portage web du format de l'application Flutter :
+// apps/mobile/lib/services/service_sauvegarde.dart).
+// Cle derivee par PBKDF2-HMAC-SHA256 (100 000 iterations), chiffrement
+// AES-256-GCM via Web Crypto. Format du fichier :
+//   magie « TOPOBAK1 » (8) + sel (16) + nonce (12) + donnees chiffrees
+//   (le tag GCM de 16 octets est inclus dans les donnees chiffrees).
+// Le contenu clair est un JSON { format: 1, application, creeLe, donnees }.
+
+const SAUVEGARDE_MAGIE = 'TOPOBAK1';
+const SAUVEGARDE_ITERATIONS = 100000;
+
+const LONGUEUR_SEL = 16;
+const LONGUEUR_NONCE = 12;
+const LONGUEUR_MAC = 16;
+
+function gestionnaireChiffrement() {
+  const subtle = globalThis.crypto && globalThis.crypto.subtle;
+  if (!subtle) {
+    throw new Error('Le chiffrement n’est pas disponible dans ce navigateur. Utilisez le site en HTTPS (adresse sécurisée) pour créer ou restaurer une sauvegarde.');
+  }
+  return subtle;
+}
+
+function phraseValidee(phrase) {
+  const propre = String(phrase ?? '').trim();
+  if (propre.length < 8) {
+    throw new Error('La phrase secrète doit contenir au moins 8 caractères.');
+  }
+  return propre;
+}
+
+async function deriverCle(subtle, phrase, sel) {
+  const enc = new TextEncoder();
+  const matiere = await subtle.importKey('raw', enc.encode(phrase), 'PBKDF2', false, ['deriveKey']);
+  return subtle.deriveKey(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: sel, iterations: SAUVEGARDE_ITERATIONS },
+    matiere,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt'],
+  );
+}
+
+function concatener(...parties) {
+  const longueur = parties.reduce((s, p) => s + p.length, 0);
+  const sortie = new Uint8Array(longueur);
+  let position = 0;
+  for (const partie of parties) {
+    sortie.set(partie, position);
+    position += partie.length;
+  }
+  return sortie;
+}
+
+/**
+ * Chiffre un contenu (objet JSON serialisable) avec une phrase secrete.
+ * @returns {Promise<Uint8Array>} octets du fichier de sauvegarde
+ */
+async function creerSauvegardeOctets(donnees, phraseSecrete) {
+  const phrase = phraseValidee(phraseSecrete);
+  const subtle = gestionnaireChiffrement();
+  const conteneur = {
+    format: 1,
+    application: 'Topo Net',
+    creeLe: new Date().toISOString(),
+    donnees,
+  };
+  const clair = new TextEncoder().encode(JSON.stringify(conteneur));
+  const sel = new Uint8Array(LONGUEUR_SEL);
+  const nonce = new Uint8Array(LONGUEUR_NONCE);
+  globalThis.crypto.getRandomValues(sel);
+  globalThis.crypto.getRandomValues(nonce);
+  const cle = await deriverCle(subtle, phrase, sel);
+  const chiffre = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv: nonce }, cle, clair));
+  return concatener(new TextEncoder().encode(SAUVEGARDE_MAGIE), sel, nonce, chiffre);
+}
+
+/**
+ * Dechiffre et valide un fichier de sauvegarde.
+ * @returns {Promise<{format:number, application:string, creeLe:string, donnees:object}>}
+ */
+async function lireSauvegardeOctets(octets, phraseSecrete) {
+  const phrase = phraseValidee(phraseSecrete);
+  const subtle = gestionnaireChiffrement();
+  const bytes = octets instanceof Uint8Array ? octets : new Uint8Array(octets);
+  const entete = SAUVEGARDE_MAGIE.length + LONGUEUR_SEL + LONGUEUR_NONCE + LONGUEUR_MAC;
+  if (bytes.length < entete) {
+    throw new Error('Sauvegarde illisible ou altérée.');
+  }
+  const magie = new TextDecoder().decode(bytes.subarray(0, SAUVEGARDE_MAGIE.length));
+  if (magie !== SAUVEGARDE_MAGIE) {
+    throw new Error('Sauvegarde illisible ou altérée.');
+  }
+  const sel = bytes.subarray(SAUVEGARDE_MAGIE.length, SAUVEGARDE_MAGIE.length + LONGUEUR_SEL);
+  const nonce = bytes.subarray(
+    SAUVEGARDE_MAGIE.length + LONGUEUR_SEL,
+    SAUVEGARDE_MAGIE.length + LONGUEUR_SEL + LONGUEUR_NONCE,
+  );
+  const chiffre = bytes.subarray(SAUVEGARDE_MAGIE.length + LONGUEUR_SEL + LONGUEUR_NONCE);
+  const cle = await deriverCle(subtle, phrase, sel);
+  let clair;
+  try {
+    clair = await subtle.decrypt({ name: 'AES-GCM', iv: nonce }, cle, chiffre);
+  } catch {
+    throw new Error('Phrase secrète incorrecte ou sauvegarde altérée.');
+  }
+  let conteneur;
+  try {
+    conteneur = JSON.parse(new TextDecoder().decode(clair));
+  } catch {
+    throw new Error('Sauvegarde invalide : contenu illisible.');
+  }
+  if (!conteneur || typeof conteneur !== 'object' || Array.isArray(conteneur)) {
+    throw new Error('Sauvegarde invalide : contenu illisible.');
+  }
+  if (conteneur.format !== 1) {
+    throw new Error('Sauvegarde invalide : version non prise en charge.');
+  }
+  if (!conteneur.donnees || typeof conteneur.donnees !== 'object' || Array.isArray(conteneur.donnees)) {
+    throw new Error('Sauvegarde invalide : contenu illisible.');
+  }
+  return conteneur;
+}
+
+return { SAUVEGARDE_MAGIE: SAUVEGARDE_MAGIE, SAUVEGARDE_ITERATIONS: SAUVEGARDE_ITERATIONS, creerSauvegardeOctets: creerSauvegardeOctets, lireSauvegardeOctets: lireSauvegardeOctets };
+})();
+
 __toponetModules["local-store"] = (function () {
 "use strict";
 // Mode démo local : toutes les données restent dans le navigateur (localStorage).
@@ -2262,6 +2392,7 @@ __toponetModules["local-store"] = (function () {
 // configuration Firebase est renseignée (voir store.js).
 const { uid, cleanText, oneLine, isValidEmail, hashPassword, randomHex, parseDecimal, parseOptionalDecimal } = __toponetModules["utils"];
 const { calculerCheminement } = __toponetModules["topo"];
+const { creerSauvegardeOctets, lireSauvegardeOctets } = __toponetModules["sauvegarde"];
 const STORAGE_KEY = 'toponet.demo.v3';
 const DEMO_PASSWORD = 'toponet2026';
 const ROLES = ['topographe', 'geometre', 'etudiant', 'cabinet', 'administrateur'];
@@ -2831,6 +2962,55 @@ class LocalStore {
     this._commit();
   }
 
+  // ---------------------------------------------------------------- sauvegarde chiffree
+
+  async exporterSauvegarde(phraseSecrete) {
+    this._requireActive();
+    const donnees = {};
+    for (const cle of DATA_KEYS) {
+      donnees[cle] = JSON.parse(JSON.stringify(this._db[cle] || []));
+    }
+    const octets = await creerSauvegardeOctets(donnees, phraseSecrete);
+    return {
+      octets,
+      nbProjets: donnees.projets.length,
+      nbPoints: donnees.points.length,
+    };
+  }
+
+  async restaurerSauvegarde(octets, phraseSecrete) {
+    this._requireActive();
+    const conteneur = await lireSauvegardeOctets(octets, phraseSecrete);
+    const source = conteneur.donnees;
+    const restaure = { session: null };
+    for (const cle of DATA_KEYS) {
+      restaure[cle] = Array.isArray(source[cle]) ? source[cle] : [];
+    }
+    for (const utilisateur of restaure.users) {
+      if (!utilisateur || typeof utilisateur !== 'object' || typeof utilisateur.id !== 'string') {
+        throw new Error('Sauvegarde invalide : contenu illisible.');
+      }
+    }
+    // Conserver la session courante si le compte existe encore dans la
+    // sauvegarde ; sinon, reprendre la session enregistree si elle y figure.
+    const sessionActuelle = this._db.session;
+    if (restaure.users.some((u) => u.id === sessionActuelle)) {
+      restaure.session = sessionActuelle;
+    } else if (typeof source.session === 'string'
+      && restaure.users.some((u) => u.id === source.session)) {
+      restaure.session = source.session;
+    }
+    this._db = restaure;
+    this._write(restaure);
+    this._notifyAuth();
+    this._notifyData();
+    return {
+      creeLe: conteneur.creeLe || null,
+      nbProjets: restaure.projets.length,
+      nbPoints: restaure.points.length,
+    };
+  }
+
   async resetDemo() {
     try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
     const db = await this._buildSeed();
@@ -3034,6 +3214,7 @@ __toponetModules["firestore-store"] = (function () {
 // Aucune étape de build n'est nécessaire.
 const { cleanText, oneLine, isValidEmail, parseDecimal, parseOptionalDecimal } = __toponetModules["utils"];
 const { calculerCheminement } = __toponetModules["topo"];
+const { creerSauvegardeOctets } = __toponetModules["sauvegarde"];
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const SIGNUP_ROLES = ['topographe', 'geometre', 'etudiant', 'cabinet'];
 const POST_TYPES = ['experience', 'question', 'opportunite', 'annonce'];
@@ -3847,6 +4028,24 @@ class FirestoreStore {
     }
   }
 
+  // ---------------------------------------------------------------- sauvegarde chiffree
+
+  async exporterSauvegarde(phraseSecrete) {
+    this._requireAuth();
+    this._requireActif();
+    const donnees = this._snapshot();
+    const octets = await creerSauvegardeOctets(donnees, phraseSecrete);
+    return {
+      octets,
+      nbProjets: donnees.projets.length,
+      nbPoints: donnees.points.length,
+    };
+  }
+
+  async restaurerSauvegarde() {
+    throw userError('La restauration d’une sauvegarde se fait en mode démonstration, sur cet appareil uniquement : vos données synchronisées ne sont jamais remplacées par un fichier local. Vous pouvez restaurer ce fichier depuis la version de démonstration du site.');
+  }
+
   resetDemo() {
     // Sans objet en mode Firestore.
   }
@@ -3968,6 +4167,7 @@ const ICON = {
   route: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/></svg>',
   upload: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4l4 4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
   doc: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg>',
+  save: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
 };
 
 // ---------------------------------------------------------------- état
@@ -4049,6 +4249,7 @@ const state = {
   projectPanel: null,
   pointDraft: emptyPointDraft(),
   importPoints: null,
+  sauvegardeBusy: false,
   cheminementDraft: emptyCheminementDraft(),
   openTravailId: null,
   lastResultat: null,
@@ -4197,6 +4398,7 @@ function handleAuth(user) {
     state.projectPanel = null;
     state.pointDraft = emptyPointDraft();
     state.importPoints = null;
+    state.sauvegardeBusy = false;
     state.cheminementDraft = emptyCheminementDraft();
     state.openTravailId = null;
     state.lastResultat = null;
@@ -4659,6 +4861,7 @@ function renderProfile() {
   const following = state.data.follows.filter((f) => f.abonneId === me.id).length;
   const likesReceived = myPosts.reduce((n, p) => n + state.data.likes.filter((l) => l.postId === p.id).length, 0);
   const roleLocked = me.role === 'administrateur';
+  const modeActuel = store ? store.mode : 'demo';
   const field = (key, label, placeholder, max = 80, type = 'text') => `
     <label class="field"><span>${label}</span>
       <input type="${type}" data-profile-field="${key}" maxlength="${max}" placeholder="${esc(placeholder)}" value="${esc(d[key] || '')}" autocomplete="off" />
@@ -4728,6 +4931,40 @@ function renderProfile() {
         ${myPosts.length ? myPosts.map((p) => renderPostCard(p)).join('') : renderEmpty('Aucune publication', 'Partagez votre première expérience depuis le fil du réseau.')}
       </section>
     </div>
+
+    <section class="card pad topo-panel topo-sauvegarde">
+      <div class="card-title">
+        <h2>Sauvegarde chiffrée</h2>
+        <p class="muted small">Créez un fichier de sauvegarde protégé par une phrase secrète (projets, points, cheminements, résultats et activité du réseau), puis restaurez-le sur cet appareil pour retrouver vos données. Conservez précieusement votre phrase secrète : elle est indispensable pour restaurer le fichier.</p>
+      </div>
+      <div class="grid-2">
+        <form id="sauvegarde-form" class="form" novalidate>
+          <h3>Créer une sauvegarde</h3>
+          <label class="field"><span>Phrase secrète *</span>
+            <input id="sauvegarde-phrase" type="password" autocomplete="new-password" minlength="8" placeholder="8 caractères minimum" />
+          </label>
+          <label class="field"><span>Confirmer la phrase secrète *</span>
+            <input id="sauvegarde-phrase-confirm" type="password" autocomplete="new-password" minlength="8" placeholder="Répétez la phrase secrète" />
+          </label>
+          <div>
+            <button type="submit" class="btn btn-primary" ${state.sauvegardeBusy ? 'disabled' : ''}>${icon('save')} ${state.sauvegardeBusy ? 'Création…' : 'Créer la sauvegarde'}</button>
+          </div>
+        </form>
+        <form id="restauration-form" class="form" novalidate>
+          <h3>Restaurer une sauvegarde</h3>
+          ${modeActuel !== 'demo' ? '<div class="alert alert-warn">La restauration se fait en mode démonstration, sur cet appareil uniquement : vos données synchronisées ne sont jamais remplacées par un fichier local. Vous pouvez restaurer un fichier depuis la version de démonstration du site.</div>' : ''}
+          <label class="field"><span>Fichier de sauvegarde *</span>
+            <input id="restauration-fichier" type="file" accept=".tlbackup" ${modeActuel !== 'demo' ? 'disabled' : ''} />
+          </label>
+          <label class="field"><span>Phrase secrète *</span>
+            <input id="restauration-phrase" type="password" autocomplete="current-password" placeholder="La phrase choisie lors de la création" ${modeActuel !== 'demo' ? 'disabled' : ''} />
+          </label>
+          <div>
+            <button type="submit" class="btn btn-soft" ${state.sauvegardeBusy || modeActuel !== 'demo' ? 'disabled' : ''}>${icon('upload')} ${state.sauvegardeBusy ? 'Restauration…' : 'Restaurer la sauvegarde'}</button>
+          </div>
+        </form>
+      </div>
+    </section>
   </div>`;
 }
 
@@ -5063,6 +5300,13 @@ function canDeleteTravail(travail, projet) {
     || isAdmin()
     || (projet && projet.proprietaireId === state.user.id)
   ));
+}
+
+function nomFichierSauvegarde() {
+  const d = new Date();
+  const deux = (n) => String(n).padStart(2, '0');
+  const horodatage = `${d.getFullYear()}${deux(d.getMonth() + 1)}${deux(d.getDate())}_${deux(d.getHours())}${deux(d.getMinutes())}${deux(d.getSeconds())}`;
+  return `toponet_sauvegarde_${horodatage}.tlbackup`;
 }
 
 function fmtRapport(rapport) {
@@ -6471,6 +6715,84 @@ async function handleSubmit(form) {
         state.composer = saved;
         render();
         throw err;
+      }
+      return;
+    }
+
+    case 'sauvegarde-form': {
+      if (state.sauvegardeBusy) return;
+      const phrase = document.getElementById('sauvegarde-phrase')?.value || '';
+      const confirmation = document.getElementById('sauvegarde-phrase-confirm')?.value || '';
+      if (phrase.trim().length < 8) {
+        toast('La phrase secrète doit contenir au moins 8 caractères.', 'error');
+        return;
+      }
+      if (phrase !== confirmation) {
+        toast('La confirmation ne correspond pas à la phrase secrète.', 'error');
+        return;
+      }
+      state.sauvegardeBusy = true;
+      const btn = form.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await store.exporterSauvegarde(phrase);
+        const nomFichier = nomFichierSauvegarde();
+        const url = URL.createObjectURL(new Blob([res.octets], { type: 'application/octet-stream' }));
+        const lien = document.createElement('a');
+        lien.href = url;
+        lien.download = nomFichier;
+        document.body.appendChild(lien);
+        lien.click();
+        lien.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        toast(`Sauvegarde créée : ${res.nbProjets} projet${res.nbProjets > 1 ? 's' : ''}, ${res.nbPoints} point${res.nbPoints > 1 ? 's' : ''}. Conservez précieusement votre phrase secrète.`, 'success');
+      } catch (err) {
+        toast((err && err.message) || 'Création de la sauvegarde impossible.', 'error');
+      } finally {
+        state.sauvegardeBusy = false;
+        render();
+      }
+      return;
+    }
+
+    case 'restauration-form': {
+      if (state.sauvegardeBusy) return;
+      if (store.mode !== 'demo') {
+        toast('La restauration d’une sauvegarde se fait en mode démonstration, sur cet appareil uniquement.', 'error');
+        return;
+      }
+      const fichier = document.getElementById('restauration-fichier')?.files?.[0] || null;
+      if (!fichier) {
+        toast('Choisissez un fichier de sauvegarde.', 'error');
+        return;
+      }
+      if (fichier.size > 10 * 1024 * 1024) {
+        toast('Fichier trop volumineux : 10 Mo maximum.', 'error');
+        return;
+      }
+      const phrase = document.getElementById('restauration-phrase')?.value || '';
+      if (phrase.trim().length < 8) {
+        toast('La phrase secrète doit contenir au moins 8 caractères.', 'error');
+        return;
+      }
+      const ok = await confirmAction({
+        title: 'Restaurer cette sauvegarde ?',
+        message: 'Les données actuelles de cet appareil seront remplacées par celles du fichier de sauvegarde. Cette action est irréversible.',
+        confirmText: 'Restaurer',
+      });
+      if (!ok) return;
+      state.sauvegardeBusy = true;
+      const btn = form.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      try {
+        const octets = new Uint8Array(await fichier.arrayBuffer());
+        const res = await store.restaurerSauvegarde(octets, phrase);
+        toast(`Sauvegarde restaurée : ${res.nbProjets} projet${res.nbProjets > 1 ? 's' : ''}, ${res.nbPoints} point${res.nbPoints > 1 ? 's' : ''}.`, 'success');
+      } catch (err) {
+        toast((err && err.message) || 'Restauration impossible.', 'error');
+      } finally {
+        state.sauvegardeBusy = false;
+        render();
       }
       return;
     }
