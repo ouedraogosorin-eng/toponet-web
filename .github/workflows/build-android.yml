@@ -49,9 +49,12 @@ jobs:
 
       - name: Installer le SDK Android (API 37)
         run: |
+          set -x
+          ls "$ANDROID_HOME/cmdline-tools"
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)"
           echo "sdkmanager: $SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses > /dev/null
+          "$SDKMANAGER" --version
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platform-tools" "platforms;android-37" "build-tools;37.0.0"
 
       - name: Contenu web a jour (dernier site deploye)
