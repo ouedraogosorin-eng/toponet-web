@@ -777,6 +777,54 @@ textarea { resize: vertical; min-height: 84px; line-height: 1.5; }
 .topo-import-errors ul { margin: 6px 0 0; padding-left: 18px; }
 .topo-import-errors li { margin: 2px 0; }
 .topo-sauvegarde h3 { margin-bottom: 2px; }
+
+/* Carte mondiale d'un projet */
+.topo-map {
+  position: relative; height: 420px; overflow: hidden; border-radius: 14px;
+  border: 1px solid var(--line-strong); background: #dfe8dd;
+  touch-action: none; cursor: grab; user-select: none;
+}
+.topo-map:active { cursor: grabbing; }
+.topo-map-tuiles, .topo-map-marqueurs { position: absolute; inset: 0; overflow: hidden; }
+.topo-map-tuile { position: absolute; width: 256px; height: 256px; max-width: none; pointer-events: none; }
+.topo-map-svg { position: absolute; inset: 0; pointer-events: none; }
+.topo-map-pin {
+  position: absolute; transform: translate(-50%, -100%); display: flex; flex-direction: column;
+  align-items: center; gap: 2px; padding: 0; border: 0; background: transparent; cursor: pointer;
+  z-index: 3;
+}
+.topo-map-pin-dot {
+  width: 14px; height: 14px; border-radius: 50%; background: var(--green-700);
+  border: 2.5px solid #fff; box-shadow: 0 1px 5px rgba(10, 40, 15, 0.45); order: 2;
+}
+.topo-map-pin-label {
+  order: 1; max-width: 140px; padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--line-strong); color: var(--green-900); font-size: 0.74rem; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.topo-map-pin.is-selected .topo-map-pin-label { background: var(--green-700); color: #fff; border-color: var(--green-800); }
+.topo-map-pin.is-selected .topo-map-pin-dot { background: var(--amber); }
+.topo-map-barre { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; z-index: 5; }
+.topo-map-barre-btn {
+  min-width: 34px; height: 34px; padding: 0 9px; border-radius: 10px; border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.94); color: var(--ink); font-weight: 700; font-size: 0.95rem;
+  box-shadow: var(--shadow-sm); cursor: pointer;
+}
+.topo-map-barre-btn:hover { background: #fff; }
+.topo-map-barre-texte { font-size: 0.8rem; }
+.topo-map-attribution {
+  position: absolute; right: 0; bottom: 0; z-index: 4; padding: 2px 8px; border-radius: 8px 0 0 0;
+  background: rgba(255, 255, 255, 0.82); color: var(--muted); font-size: 0.7rem;
+}
+.topo-map-attribution a { color: var(--muted); }
+.topo-map-placeholder {
+  height: 100%; display: flex; align-items: center; justify-content: center; color: var(--muted);
+  font-size: 0.9rem; text-align: center; padding: 16px;
+}
+.topo-legend { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.topo-legend-item { display: flex; align-items: center; gap: 9px; font-size: 0.9rem; }
+.topo-legend-dot { width: 22px; height: 4px; border-radius: 2px; flex: none; }
+.topo-carte-point { margin-top: 14px; }
 input[type="file"] {
   width: 100%; padding: 10px 13px; border-radius: 12px; border: 1px solid var(--line-strong);
   background: var(--surface-2); color: var(--ink); font-size: 0.93rem;
@@ -2382,6 +2430,365 @@ async function lireSauvegardeOctets(octets, phraseSecrete) {
 }
 
 return { SAUVEGARDE_MAGIE: SAUVEGARDE_MAGIE, SAUVEGARDE_ITERATIONS: SAUVEGARDE_ITERATIONS, creerSauvegardeOctets: creerSauvegardeOctets, lireSauvegardeOctets: lireSauvegardeOctets };
+})();
+
+__toponetModules["carte"] = (function () {
+"use strict";
+// Carte mondiale d'un projet : tuiles OpenStreetMap (slippy map) rendues
+// directement, sans bibliotheque externe — deplacement a la souris / au
+// doigt, boutons de zoom sur l'interface, marqueurs cliquables pour les
+// points et traces des cheminements calcules.
+// Les coordonnees recues sont en latitude/longitude WGS84 (degrés) ;
+// la conversion UTM -> geographique est faite par topo.js (utmToWgs84).
+// Sans connexion, les tuiles ne se chargent pas mais la carte et les
+// marqueurs restent affiches sur le fond prevu.
+
+const TUILE_TAILLE = 256;
+const LATITUDE_MAX = 85.05112878;
+const ZOOM_MIN = 2;
+const ZOOM_MAX = 18;
+
+function bornerZoom(zoom) {
+  return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(zoom)));
+}
+
+function normaliserLongitude(lon) {
+  return (((Number(lon) + 540) % 360) - 180);
+}
+
+/** Latitude/longitude (degres) -> pixels mondiaux au zoom donne. */
+function lonLatVersPixels(lon, lat, zoom) {
+  const monde = TUILE_TAILLE * (2 ** zoom);
+  const latBornee = Math.max(-LATITUDE_MAX, Math.min(LATITUDE_MAX, Number(lat)));
+  const rad = (latBornee * Math.PI) / 180;
+  return {
+    x: ((normaliserLongitude(lon) + 180) / 360) * monde,
+    y: ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * monde,
+  };
+}
+
+/** Pixels mondiaux -> latitude/longitude (degres). */
+function pixelsVersLonLat(x, y, zoom) {
+  const monde = TUILE_TAILLE * (2 ** zoom);
+  const lon = (x / monde) * 360 - 180;
+  const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / monde))) * 180) / Math.PI;
+  return { lat, lon: normaliserLongitude(lon) };
+}
+
+/** Index de tuile (x, y, z) contenant un point geographique. */
+function tuilePourLonLat(lon, lat, zoom) {
+  const z = bornerZoom(zoom);
+  const { x, y } = lonLatVersPixels(lon, lat, z);
+  const n = 2 ** z;
+  const brutX = Math.floor(x / TUILE_TAILLE);
+  return {
+    z,
+    x: ((brutX % n) + n) % n,
+    y: Math.max(0, Math.min(n - 1, Math.floor(y / TUILE_TAILLE))),
+  };
+}
+
+/** Ecart horizontal en pixels, ramene dans [-monde/2, monde/2] (dateline). */
+function deltaHorizontalPixels(dx, monde) {
+  return (((dx + monde / 2) % monde) + monde) % monde - monde / 2;
+}
+
+/**
+ * Plus grand zoom (2..18) affichant le cadre dans une vue w x h
+ * (marge en pixels tout autour). Un point unique donne le zoom 15.
+ */
+function calculerZoomCadre(coordonnees, largeur, hauteur, marge = 40) {
+  const points = (coordonnees || []).filter((c) => c && Number.isFinite(c.lat) && Number.isFinite(c.lon));
+  if (!points.length) return 2;
+  let minLat = Infinity; let maxLat = -Infinity;
+  let minLon = Infinity; let maxLon = -Infinity;
+  for (const c of points) {
+    minLat = Math.min(minLat, c.lat); maxLat = Math.max(maxLat, c.lat);
+    minLon = Math.min(minLon, c.lon); maxLon = Math.max(maxLon, c.lon);
+  }
+  if (minLat === maxLat && minLon === maxLon) return 15;
+  const largUtile = Math.max(50, largeur - marge * 2);
+  const hautUtile = Math.max(50, hauteur - marge * 2);
+  for (let zoom = ZOOM_MAX; zoom >= ZOOM_MIN; zoom -= 1) {
+    const a = lonLatVersPixels(minLon, maxLat, zoom);
+    const b = lonLatVersPixels(maxLon, minLat, zoom);
+    const monde = TUILE_TAILLE * (2 ** zoom);
+    const dx = Math.abs(deltaHorizontalPixels(b.x - a.x, monde));
+    const dy = Math.abs(b.y - a.y);
+    if (dx <= largUtile && dy <= hautUtile) return zoom;
+  }
+  return ZOOM_MIN;
+}
+
+class CarteTopo {
+  /**
+   * @param {HTMLElement} element conteneur (position relative, hauteur fixee en CSS)
+   * @param {object} options { points: [{id, code, lat, lon, selectionne}],
+   *   traces: [{id, nom, couleur, coords: [[lat, lon], ...]}],
+   *   etatInitial: {zoom, centreLat, centreLon}|null,
+   *   onEtatChange(etat), onPointSelect(point) }
+   */
+  constructor(element, options = {}) {
+    this.element = element;
+    this.points = Array.isArray(options.points) ? options.points : [];
+    this.traces = Array.isArray(options.traces) ? options.traces : [];
+    this.onEtatChange = typeof options.onEtatChange === 'function' ? options.onEtatChange : null;
+    this.onPointSelect = typeof options.onPointSelect === 'function' ? options.onPointSelect : null;
+    this._deplace = false;
+    this._detruite = false;
+
+    const toutesCoords = [
+      ...this.points.map((p) => ({ lat: p.lat, lon: p.lon })),
+      ...this.traces.flatMap((t) => (t.coords || []).map(([lat, lon]) => ({ lat, lon }))),
+    ];
+    const largeur = element.clientWidth || 800;
+    const hauteur = element.clientHeight || 420;
+    if (options.etatInitial && Number.isFinite(options.etatInitial.centreLat)) {
+      this.etat = {
+        zoom: bornerZoom(options.etatInitial.zoom ?? 12),
+        centreLat: options.etatInitial.centreLat,
+        centreLon: normaliserLongitude(options.etatInitial.centreLon || 0),
+      };
+    } else if (toutesCoords.length) {
+      const minLat = Math.min(...toutesCoords.map((c) => c.lat));
+      const maxLat = Math.max(...toutesCoords.map((c) => c.lat));
+      const minLon = Math.min(...toutesCoords.map((c) => c.lon));
+      const maxLon = Math.max(...toutesCoords.map((c) => c.lon));
+      this.etat = {
+        zoom: calculerZoomCadre(toutesCoords, largeur, hauteur),
+        centreLat: (minLat + maxLat) / 2,
+        centreLon: (minLon + maxLon) / 2,
+      };
+    } else {
+      this.etat = { zoom: 2, centreLat: 12.3, centreLon: -1.7 };
+    }
+
+    element.innerHTML = '';
+    element.classList.add('topo-map-on');
+    this._tuiles = document.createElement('div');
+    this._tuiles.className = 'topo-map-tuiles';
+    this._svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    this._svg.setAttribute('class', 'topo-map-svg');
+    this._marqueurs = document.createElement('div');
+    this._marqueurs.className = 'topo-map-marqueurs';
+    const barre = document.createElement('div');
+    barre.className = 'topo-map-barre';
+    this._boutonPlus = this._boutonBarre('+', 'Zoomer', () => this.zoomPar(1));
+    this._boutonMoins = this._boutonBarre('−', 'Dézoomer', () => this.zoomPar(-1));
+    this._boutonCentre = this._boutonBarre('Recentrer', 'Recentrer sur les points', () => this.recentrer());
+    this._boutonCentre.classList.add('topo-map-barre-texte');
+    barre.append(this._boutonPlus, this._boutonMoins, this._boutonCentre);
+    const attribution = document.createElement('div');
+    attribution.className = 'topo-map-attribution';
+    const lien = document.createElement('a');
+    lien.href = 'https://www.openstreetmap.org/copyright';
+    lien.target = '_blank';
+    lien.rel = 'noopener';
+    lien.textContent = '© OpenStreetMap';
+    attribution.append('Données carte : ', lien);
+    element.append(this._tuiles, this._svg, this._marqueurs, barre, attribution);
+
+    this._surPointerDown = (e) => this._pointerDown(e);
+    this._surPointerMove = (e) => this._pointerMove(e);
+    this._surPointerUp = (e) => this._pointerUp(e);
+    this._surWheel = (e) => {
+      e.preventDefault();
+      this.zoomPar(e.deltaY < 0 ? 1 : -1);
+    };
+    this._surResize = () => { if (!this._detruite) this.render(); };
+    element.addEventListener('pointerdown', this._surPointerDown);
+    element.addEventListener('pointermove', this._surPointerMove);
+    element.addEventListener('pointerup', this._surPointerUp);
+    element.addEventListener('pointercancel', this._surPointerUp);
+    element.addEventListener('wheel', this._surWheel, { passive: false });
+    if (typeof ResizeObserver !== 'undefined') {
+      this._observateur = new ResizeObserver(this._surResize);
+      this._observateur.observe(element);
+    } else {
+      window.addEventListener('resize', this._surResize);
+    }
+    this.render();
+  }
+
+  _boutonBarre(texte, titre, action) {
+    const bouton = document.createElement('button');
+    bouton.type = 'button';
+    bouton.className = 'topo-map-barre-btn';
+    bouton.textContent = texte;
+    bouton.title = titre;
+    bouton.setAttribute('aria-label', titre);
+    bouton.addEventListener('click', (e) => { e.stopPropagation(); action(); });
+    return bouton;
+  }
+
+  _notifier() {
+    if (this.onEtatChange) this.onEtatChange({ ...this.etat });
+  }
+
+  _ecran(lat, lon, largeur, hauteur) {
+    const zoom = this.etat.zoom;
+    const monde = TUILE_TAILLE * (2 ** zoom);
+    const centre = lonLatVersPixels(this.etat.centreLon, this.etat.centreLat, zoom);
+    const p = lonLatVersPixels(lon, lat, zoom);
+    return {
+      x: largeur / 2 + deltaHorizontalPixels(p.x - centre.x, monde),
+      y: hauteur / 2 + (p.y - centre.y),
+    };
+  }
+
+  render() {
+    if (this._detruite || !this.element.isConnected) return;
+    const element = this.element;
+    const largeur = element.clientWidth || 800;
+    const hauteur = element.clientHeight || 420;
+    const zoom = this.etat.zoom;
+    const monde = TUILE_TAILLE * (2 ** zoom);
+    const centre = lonLatVersPixels(this.etat.centreLon, this.etat.centreLat, zoom);
+
+    // Tuiles visibles
+    this._tuiles.innerHTML = '';
+    const xMin = Math.floor((centre.x - largeur / 2) / TUILE_TAILLE);
+    const xMax = Math.floor((centre.x + largeur / 2) / TUILE_TAILLE);
+    const yMin = Math.floor((centre.y - hauteur / 2) / TUILE_TAILLE);
+    const yMax = Math.floor((centre.y + hauteur / 2) / TUILE_TAILLE);
+    const n = 2 ** zoom;
+    for (let tx = xMin; tx <= xMax; tx += 1) {
+      for (let ty = yMin; ty <= yMax; ty += 1) {
+        if (ty < 0 || ty >= n) continue;
+        const xBoucle = ((tx % n) + n) % n;
+        const img = document.createElement('img');
+        img.className = 'topo-map-tuile';
+        img.alt = '';
+        img.draggable = false;
+        img.loading = 'lazy';
+        img.src = `https://${'abc'[(xBoucle + ty) % 3]}.tile.openstreetmap.org/${zoom}/${xBoucle}/${ty}.png`;
+        img.style.left = `${tx * TUILE_TAILLE - (centre.x - largeur / 2)}px`;
+        img.style.top = `${ty * TUILE_TAILLE - (centre.y - hauteur / 2)}px`;
+        this._tuiles.append(img);
+      }
+    }
+
+    // Traces
+    this._svg.setAttribute('width', String(largeur));
+    this._svg.setAttribute('height', String(hauteur));
+    this._svg.setAttribute('viewBox', `0 0 ${largeur} ${hauteur}`);
+    this._svg.innerHTML = '';
+    for (const trace of this.traces) {
+      const coords = Array.isArray(trace.coords) ? trace.coords : [];
+      if (coords.length < 2) continue;
+      const ligne = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      const pointsAttr = coords
+        .map(([lat, lon]) => {
+          const s = this._ecran(lat, lon, largeur, hauteur);
+          return `${s.x.toFixed(1)},${s.y.toFixed(1)}`;
+        })
+        .join(' ');
+      ligne.setAttribute('points', pointsAttr);
+      ligne.setAttribute('fill', 'none');
+      ligne.setAttribute('stroke', trace.couleur || '#1B5E20');
+      ligne.setAttribute('stroke-width', '2.5');
+      ligne.setAttribute('stroke-linejoin', 'round');
+      ligne.setAttribute('stroke-linecap', 'round');
+      ligne.setAttribute('opacity', '0.85');
+      this._svg.append(ligne);
+    }
+
+    // Marqueurs de points
+    this._marqueurs.innerHTML = '';
+    for (const point of this.points) {
+      const s = this._ecran(point.lat, point.lon, largeur, hauteur);
+      if (s.x < -60 || s.x > largeur + 60 || s.y < -60 || s.y > hauteur + 60) continue;
+      const bouton = document.createElement('button');
+      bouton.type = 'button';
+      bouton.className = `topo-map-pin${point.selectionne ? ' is-selected' : ''}`;
+      bouton.style.left = `${s.x}px`;
+      bouton.style.top = `${s.y}px`;
+      bouton.setAttribute('aria-label', `Point ${point.code}`);
+      const pastille = document.createElement('span');
+      pastille.className = 'topo-map-pin-dot';
+      const etiquette = document.createElement('span');
+      etiquette.className = 'topo-map-pin-label';
+      etiquette.textContent = point.code;
+      bouton.append(pastille, etiquette);
+      bouton.addEventListener('click', () => {
+        if (this._deplace) return;
+        if (this.onPointSelect) this.onPointSelect(point);
+      });
+      this._marqueurs.append(bouton);
+    }
+  }
+
+  zoomPar(delta) {
+    const nouveau = bornerZoom(this.etat.zoom + delta);
+    if (nouveau === this.etat.zoom) return;
+    this.etat.zoom = nouveau;
+    this.render();
+    this._notifier();
+  }
+
+  recentrer() {
+    const toutesCoords = [
+      ...this.points.map((p) => ({ lat: p.lat, lon: p.lon })),
+      ...this.traces.flatMap((t) => (t.coords || []).map(([lat, lon]) => ({ lat, lon }))),
+    ];
+    if (!toutesCoords.length) return;
+    const largeur = this.element.clientWidth || 800;
+    const hauteur = this.element.clientHeight || 420;
+    const minLat = Math.min(...toutesCoords.map((c) => c.lat));
+    const maxLat = Math.max(...toutesCoords.map((c) => c.lat));
+    const minLon = Math.min(...toutesCoords.map((c) => c.lon));
+    const maxLon = Math.max(...toutesCoords.map((c) => c.lon));
+    this.etat = {
+      zoom: calculerZoomCadre(toutesCoords, largeur, hauteur),
+      centreLat: (minLat + maxLat) / 2,
+      centreLon: (minLon + maxLon) / 2,
+    };
+    this.render();
+    this._notifier();
+  }
+
+  _pointerDown(e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    this._glissement = { x: e.clientX, y: e.clientY };
+    this._deplace = false;
+    try { this.element.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+  }
+
+  _pointerMove(e) {
+    if (!this._glissement) return;
+    const dx = e.clientX - this._glissement.x;
+    const dy = e.clientY - this._glissement.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) this._deplace = true;
+    if (!this._deplace) return;
+    const zoom = this.etat.zoom;
+    const centre = lonLatVersPixels(this.etat.centreLon, this.etat.centreLat, zoom);
+    const suivant = pixelsVersLonLat(centre.x - dx, centre.y - dy, zoom);
+    this.etat.centreLat = suivant.lat;
+    this.etat.centreLon = suivant.lon;
+    this._glissement = { x: e.clientX, y: e.clientY };
+    this.render();
+  }
+
+  _pointerUp() {
+    if (this._glissement && this._deplace) this._notifier();
+    this._glissement = null;
+    setTimeout(() => { this._deplace = false; }, 0);
+  }
+
+  destroy() {
+    this._detruite = true;
+    const element = this.element;
+    element.removeEventListener('pointerdown', this._surPointerDown);
+    element.removeEventListener('pointermove', this._surPointerMove);
+    element.removeEventListener('pointerup', this._surPointerUp);
+    element.removeEventListener('pointercancel', this._surPointerUp);
+    element.removeEventListener('wheel', this._surWheel);
+    if (this._observateur) this._observateur.disconnect();
+    else window.removeEventListener('resize', this._surResize);
+  }
+}
+
+return { TUILE_TAILLE: TUILE_TAILLE, lonLatVersPixels: lonLatVersPixels, pixelsVersLonLat: pixelsVersLonLat, tuilePourLonLat: tuilePourLonLat, deltaHorizontalPixels: deltaHorizontalPixels, calculerZoomCadre: calculerZoomCadre, CarteTopo: CarteTopo };
 })();
 
 __toponetModules["local-store"] = (function () {
@@ -4102,6 +4509,7 @@ const { createStore } = __toponetModules["store"];
 const { calculerNivellement, wgs84ToUtm, utmToWgs84, changerFuseau, UTM_ZONES } = __toponetModules["topo"];
 const { analyserFichierPoints, IMPORT_POINTS_MAX } = __toponetModules["import-points"];
 const { genererRapportPdf, nomFichierRapport } = __toponetModules["rapport-pdf"];
+const { CarteTopo } = __toponetModules["carte"];
 // ---------------------------------------------------------------- constantes
 
 const ROLE_LABELS = {
@@ -4220,6 +4628,8 @@ function emptyUtmDraft() {
 
 let store = null;
 let modalKey = null;
+const cartesInstances = new Map();
+const cartesDonnees = new Map();
 
 const state = {
   ready: false,
@@ -4250,6 +4660,8 @@ const state = {
   pointDraft: emptyPointDraft(),
   importPoints: null,
   sauvegardeBusy: false,
+  carteEtat: {},
+  carteSelectedPointId: null,
   cheminementDraft: emptyCheminementDraft(),
   openTravailId: null,
   lastResultat: null,
@@ -4430,6 +4842,7 @@ function render() {
   const root = document.getElementById('app');
   if (!root) return;
   const focus = captureFocus();
+  detruireCartes();
 
   if (state.initError) {
     root.innerHTML = renderInitError();
@@ -4443,6 +4856,37 @@ function render() {
 
   renderModal(state.modal && state.modal.type === 'member');
   restoreFocus(focus);
+  initCartes();
+}
+
+function detruireCartes() {
+  for (const instance of cartesInstances.values()) {
+    try { instance.destroy(); } catch { /* ignore */ }
+  }
+  cartesInstances.clear();
+}
+
+function initCartes() {
+  document.querySelectorAll('.topo-map[data-carte-projet]').forEach((element) => {
+    const projetId = element.dataset.carteProjet;
+    const donnees = cartesDonnees.get(projetId);
+    if (!donnees) return;
+    try {
+      const carte = new CarteTopo(element, {
+        points: donnees.points,
+        traces: donnees.traces,
+        etatInitial: state.carteEtat[projetId] || null,
+        onEtatChange: (etat) => { state.carteEtat[projetId] = etat; },
+        onPointSelect: (point) => {
+          state.carteSelectedPointId = point.id;
+          render();
+        },
+      });
+      cartesInstances.set(projetId, carte);
+    } catch (err) {
+      console.error('Carte impossible', err);
+    }
+  });
 }
 
 function renderModal(force = false) {
@@ -5659,6 +6103,7 @@ function renderProjectDetail(projet) {
   const tabs = [
     ['infos', 'Informations'],
     ['points', `Points (${points.length})`],
+    ['carte', 'Carte'],
     ['cheminements', `Cheminements (${travaux.length})`],
   ];
   return `
@@ -5689,9 +6134,101 @@ function renderProjectDetail(projet) {
     </div>
 
     ${state.projectTab === 'points' ? renderProjectPoints(projet, points)
+      : state.projectTab === 'carte' ? renderProjectCarte(projet, points, travaux)
       : state.projectTab === 'cheminements' ? renderProjectTravaux(projet, points, travaux)
       : renderProjectInfos(projet, points, travaux)}
   </div>`;
+}
+
+const CARTE_COULEURS_TRACES = ['#1B5E20', '#1f6f8b', '#9a5b00', '#6b4b8a', '#0e7c86', '#b3261e'];
+
+function renderProjectCarte(projet, points, travaux) {
+  const fuseau = Number(projet.fuseauUtm);
+  const versLatLon = (x, y) => {
+    try {
+      const r = utmToWgs84(x, y, fuseau);
+      return [r.latitudeDeg, r.longitudeDeg];
+    } catch {
+      return null;
+    }
+  };
+  let horsCarte = 0;
+  const pointsCarte = [];
+  for (const p of points) {
+    const ll = versLatLon(p.x, p.y);
+    if (ll) {
+      pointsCarte.push({
+        id: p.id, code: p.code, lat: ll[0], lon: ll[1],
+        selectionne: p.id === state.carteSelectedPointId,
+      });
+    } else {
+      horsCarte += 1;
+    }
+  }
+  const traces = [];
+  const legende = [];
+  travaux.forEach((t, index) => {
+    const res = latestResultat(t.id);
+    if (!res) return;
+    const ptsUtm = [
+      [res.xDepart, res.yDepart],
+      ...(Array.isArray(res.stations) ? res.stations.map((s) => [s.xCompense, s.yCompense]) : []),
+    ];
+    const coords = [];
+    for (const [x, y] of ptsUtm) {
+      const ll = versLatLon(x, y);
+      if (ll) coords.push(ll);
+    }
+    if (coords.length > 1) {
+      const couleur = CARTE_COULEURS_TRACES[index % CARTE_COULEURS_TRACES.length];
+      traces.push({ id: t.id, nom: t.nom, couleur, coords });
+      legende.push({ id: t.id, nom: t.nom, couleur, conforme: Boolean(res.conforme) });
+    }
+  });
+  cartesDonnees.set(projet.id, { points: pointsCarte, traces });
+
+  if (!pointsCarte.length && !traces.length) {
+    return `
+    <section class="card pad topo-panel">
+      <div class="card-title"><h2>Carte du projet</h2></div>
+      ${renderEmpty('Aucune donnée à afficher', 'Ajoutez des points connus dans l’onglet « Points » pour les voir sur la carte.')}
+    </section>`;
+  }
+
+  const selectionne = points.find((p) => p.id === state.carteSelectedPointId) || null;
+  const auteurSel = selectionne ? userById(selectionne.auteurId) : null;
+  return `
+  <section class="card pad topo-panel">
+    <div class="card-title">
+      <h2>Carte du projet</h2>
+      <p class="muted small">Points du projet (${esc(FUSEAU_COURT[projet.fuseauUtm] || `UTM ${projet.fuseauUtm}`)}) et tracés des cheminements calculés. Déplacez la carte, zoomez avec la molette ou les boutons, cliquez un point pour ses détails. Sans connexion, les tuiles de fond ne se chargent pas mais les points et tracés restent affichés.</p>
+    </div>
+    ${horsCarte ? `<div class="alert alert-warn">${horsCarte} point${horsCarte > 1 ? 's' : ''} hors du domaine de la carte : non affiché${horsCarte > 1 ? 's' : ''}.</div>` : ''}
+    <div class="topo-map" data-carte-projet="${esc(projet.id)}" role="application" aria-label="Carte des points du projet">
+      <div class="topo-map-placeholder">Chargement de la carte…</div>
+    </div>
+    ${selectionne ? `
+    <div class="card pad topo-carte-point">
+      <div class="admin-panel-head">
+        <div>
+          <h3>${esc(selectionne.code)}</h3>
+          <p class="muted small">X ${formatDecimal(selectionne.x, 3)} m · Y ${formatDecimal(selectionne.y, 3)} m · Z ${formatDecimal(selectionne.z, 3)} m${selectionne.precisionCm !== null && selectionne.precisionCm !== undefined ? ` · précision ${formatDecimal(selectionne.precisionCm, 2)} cm` : ''}${selectionne.methode ? ` · ${esc(selectionne.methode)}` : ''}</p>
+        </div>
+        <button type="button" class="btn btn-sm btn-ghost" data-action="carte-close-point">${icon('close')} Fermer</button>
+      </div>
+      <p class="muted small">${selectionne.statut === 'Vérifié' ? 'Point vérifié' : 'Point non vérifié'}${auteurSel ? ` · par ${esc(fullName(auteurSel))}` : ''}</p>
+    </div>` : ''}
+    ${legende.length ? `
+    <div class="topo-legend">
+      <strong>Cheminements calculés</strong>
+      ${legende.map((l) => `
+      <div class="topo-legend-item">
+        <span class="topo-legend-dot" style="background:${esc(l.couleur)}"></span>
+        <span>${esc(l.nom)}</span>
+        <span class="badge ${l.conforme ? 'badge-ok' : 'badge-danger'}">${l.conforme ? 'Conforme' : 'Hors tolérance'}</span>
+      </div>`).join('')}
+    </div>` : ''}
+  </section>`;
 }
 
 function renderProjectInfos(projet, points, travaux) {
@@ -6315,6 +6852,7 @@ async function routeClick(action, el) {
       state.projectPanel = null;
       state.pointDraft = emptyPointDraft();
       state.importPoints = null;
+      state.carteSelectedPointId = null;
       state.cheminementDraft = emptyCheminementDraft();
       state.openTravailId = null;
       state.lastResultat = null;
@@ -6333,6 +6871,12 @@ async function routeClick(action, el) {
     case 'project-tab':
       state.projectTab = el.dataset.tab || 'infos';
       if (state.projectTab !== 'cheminements') state.openTravailId = null;
+      if (state.projectTab !== 'carte') state.carteSelectedPointId = null;
+      render();
+      break;
+
+    case 'carte-close-point':
+      state.carteSelectedPointId = null;
       render();
       break;
 
