@@ -770,6 +770,17 @@ textarea { resize: vertical; min-height: 84px; line-height: 1.5; }
 .topo-actions { justify-content: flex-end; }
 .topo-verif { display: block; margin-top: 3px; }
 
+.alert-ok { background: var(--green-100); color: var(--green-800); border: 1px solid #cfe3c9; }
+.topo-import-preview { margin-top: 4px; max-height: 320px; overflow: auto; }
+.topo-import-table { min-width: 640px; }
+.topo-import-errors { max-height: 200px; overflow: auto; }
+.topo-import-errors ul { margin: 6px 0 0; padding-left: 18px; }
+.topo-import-errors li { margin: 2px 0; }
+input[type="file"] {
+  width: 100%; padding: 10px 13px; border-radius: 12px; border: 1px solid var(--line-strong);
+  background: var(--surface-2); color: var(--ink); font-size: 0.93rem;
+}
+
 @media (max-width: 900px) {
   .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -1525,6 +1536,201 @@ function changerFuseau(x, y, from, to) {
 }
 
 return { TOUR_GRADES: TOUR_GRADES, DEMI_TOUR_GRADES: DEMI_TOUR_GRADES, normaliserGrades: normaliserGrades, gradesVersRadians: gradesVersRadians, gisementApres: gisementApres, gisementDeDelta: gisementDeDelta, calculerCheminement: calculerCheminement, calculerNivellement: calculerNivellement, UTM_ZONES: UTM_ZONES, wgs84ToUtm: wgs84ToUtm, utmToWgs84: utmToWgs84, changerFuseau: changerFuseau };
+})();
+
+__toponetModules["import-points"] = (function () {
+"use strict";
+// Import de points depuis un fichier texte (CSV / TXT).
+// Format accepte : une ligne par point, colonnes code, X, Y, Z
+// (+ precision en cm et methode facultatives).
+// Separateurs acceptes : tabulation, point-virgule ou virgule.
+// En-tete facultatif (code, X, Y, Z, precision, methode — alias courants
+// reconnus) ; sans en-tete, l'ordre positionnel code, X, Y, Z,
+// precision, methode est applique. Les lignes vides et les commentaires
+// commencant par « # » sont ignores. Nombres : virgule ou point decimal.
+const { parseDecimal, parseOptionalDecimal } = __toponetModules["utils"];
+const IMPORT_POINTS_MAX = 1000;
+
+const ALIAS_CHAMPS = {
+  code: ['code', 'point', 'codedupoint', 'nom', 'nompoint', 'nomdupoint', 'repere', 'id', 'station'],
+  x: ['x', 'est', 'easting', 'xest', 'coordonneex'],
+  y: ['y', 'nord', 'northing', 'ynord', 'coordonney'],
+  z: ['z', 'altitude', 'alt', 'h', 'elevation', 'altitudem'],
+  precisionCm: ['precision', 'precisioncm', 'prec', 'incertitude', 'ecarttype', 'precisionencm'],
+  methode: ['methode', 'method', 'source', 'mode', 'technique', 'methodeobtention', 'methodedobtention'],
+};
+
+const ALIAS_VERS_CHAMP = {};
+for (const [champ, alias] of Object.entries(ALIAS_CHAMPS)) {
+  for (const a of alias) ALIAS_VERS_CHAMP[a.trim()] = champ;
+}
+
+function cleNormalisee(valeur) {
+  return String(valeur ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function texteCourt(valeur) {
+  return String(valeur ?? '').replace(/\s+/g, ' ').trim();
+}
+
+/** Decoupe une ligne selon le separateur, en gerant les champs entre guillemets. */
+function decouperLigne(ligne, separately) {
+  const sep = separately;
+  const champs = [];
+  let courant = '';
+  let dansGuillemets = false;
+  for (let i = 0; i < ligne.length; i += 1) {
+    const c = ligne[i];
+    if (dansGuillemets) {
+      if (c === '"') {
+        if (ligne[i + 1] === '"') { courant += '"'; i += 1; }
+        else dansGuillemets = false;
+      } else {
+        courant += c;
+      }
+    } else if (c === '"' && courant.trim() === '') {
+      dansGuillemets = true;
+      courant = '';
+    } else if (c === sep) {
+      champs.push(courant.trim());
+      courant = '';
+    } else {
+      courant += c;
+    }
+  }
+  champs.push(courant.trim());
+  return champs;
+}
+
+function detecterSeparateur(ligne) {
+  const compte = (car) => ligne.split(car).length - 1;
+  const tab = compte('\t');
+  const pointVirgule = compte(';');
+  const virgule = compte(',');
+  if (tab > 0 && tab >= pointVirgule && tab >= virgule) return '\t';
+  if (pointVirgule > 0 && pointVirgule >= virgule) return ';';
+  return ',';
+}
+
+/**
+ * Analyse le contenu d'un fichier de points.
+ * @param {string} texte contenu complet du fichier
+ * @param {Iterable<string>} [codesExistants] codes deja presents dans le projet
+ * @returns {{ valides: Array<{ligne:number, code:string, x:number, y:number, z:number, precisionCm:number|null, methode:string}>,
+ *             erreurs: Array<{ligne:number, message:string, contenu:string}> }}
+ */
+function analyserFichierPoints(texte, codesExistants = []) {
+  const valides = [];
+  const erreurs = [];
+  const source = String(texte ?? '').replace(/^﻿/, '');
+  const lignes = source.split(/\r\n|\r|\n/);
+
+  const existants = new Set();
+  for (const code of codesExistants || []) {
+    const cle = texteCourt(code).toLowerCase();
+    if (cle) existants.add(cle);
+  }
+
+  // Premiere ligne utile (non vide, non commentaire) : separateur + en-tete.
+  let premiere = -1;
+  for (let i = 0; i < lignes.length; i += 1) {
+    const t = lignes[i].trim();
+    if (t && !t.startsWith('#')) { premiere = i; break; }
+  }
+  if (premiere < 0) {
+    return { valides, erreurs: [{ ligne: 1, message: 'Le fichier ne contient aucune ligne de données.', contenu: '' }] };
+  }
+
+  const separateur = detecterSeparateur(lignes[premiere]);
+  const enteteTokens = decouperLigne(lignes[premiere], separateur);
+  const mapping = {};
+  let nbReconnus = 0;
+  enteteTokens.forEach((token, idx) => {
+    const champ = ALIAS_VERS_CHAMP[cleNormalisee(token)];
+    if (champ && mapping[champ] === undefined) {
+      mapping[champ] = idx;
+      nbReconnus += 1;
+    }
+  });
+
+  let debutDonnees = premiere;
+  let colonnes;
+  if (nbReconnus >= 3) {
+    debutDonnees = premiere + 1;
+    const manquantes = ['code', 'x', 'y', 'z'].filter((champ) => mapping[champ] === undefined);
+    if (manquantes.length) {
+      erreurs.push({
+        ligne: premiere + 1,
+        message: `En-tête incomplet : colonnes requises code, X, Y, Z (manquante : ${manquantes.join(', ')}).`,
+        contenu: lignes[premiere].trim().slice(0, 120),
+      });
+      return { valides, erreurs };
+    }
+    colonnes = mapping;
+  } else {
+    colonnes = { code: 0, x: 1, y: 2, z: 3, precisionCm: 4, methode: 5 };
+  }
+  const indexMaxRequis = Math.max(colonnes.code, colonnes.x, colonnes.y, colonnes.z);
+  const vusDansFichier = new Map();
+
+  for (let i = debutDonnees; i < lignes.length; i += 1) {
+    const brute = lignes[i];
+    const ligneNum = i + 1;
+    const ligneTxt = brute.trim();
+    if (!ligneTxt || ligneTxt.startsWith('#')) continue;
+
+    const erreur = (message) => erreurs.push({ ligne: ligneNum, message, contenu: ligneTxt.slice(0, 120) });
+
+    const tokens = decouperLigne(brute, separateur);
+    if (tokens.length <= indexMaxRequis) {
+      erreur(`Colonnes insuffisantes : code, X, Y, Z attendues (${tokens.length} colonne${tokens.length > 1 ? 's' : ''} lue${tokens.length > 1 ? 's' : ''}).`);
+      continue;
+    }
+
+    const code = texteCourt(tokens[colonnes.code]);
+    if (!code) { erreur('Code du point manquant.'); continue; }
+    if (code.length > 40) { erreur('Code du point trop long (40 caractères maximum).'); continue; }
+
+    const cle = code.toLowerCase();
+    if (existants.has(cle)) { erreur(`Le code « ${code} » existe déjà dans ce projet.`); continue; }
+    if (vusDansFichier.has(cle)) { erreur(`Code « ${code} » déjà présent dans le fichier (ligne ${vusDansFichier.get(cle)}).`); continue; }
+
+    const x = parseDecimal(tokens[colonnes.x]);
+    if (!Number.isFinite(x)) { erreur(`Coordonnée X invalide : « ${tokens[colonnes.x]} ».`); continue; }
+    const y = parseDecimal(tokens[colonnes.y]);
+    if (!Number.isFinite(y)) { erreur(`Coordonnée Y invalide : « ${tokens[colonnes.y]} ».`); continue; }
+    const z = parseDecimal(tokens[colonnes.z]);
+    if (!Number.isFinite(z)) { erreur(`Coordonnée Z invalide : « ${tokens[colonnes.z]} ».`); continue; }
+
+    let precisionCm = null;
+    if (colonnes.precisionCm !== undefined && tokens[colonnes.precisionCm] !== undefined && tokens[colonnes.precisionCm] !== '') {
+      precisionCm = parseOptionalDecimal(tokens[colonnes.precisionCm]);
+      if (Number.isNaN(precisionCm)) { erreur(`Précision invalide : « ${tokens[colonnes.precisionCm]} ».`); continue; }
+      if (precisionCm <= 0) { erreur('La précision doit être positive.'); continue; }
+    }
+
+    let methode = '';
+    if (colonnes.methode !== undefined && tokens[colonnes.methode] !== undefined) {
+      methode = texteCourt(tokens.slice(colonnes.methode).join(' ')).slice(0, 120);
+    }
+
+    if (valides.length >= IMPORT_POINTS_MAX) {
+      erreur(`Limite de ${IMPORT_POINTS_MAX} points par import atteinte : cette ligne n'a pas été retenue.`);
+      continue;
+    }
+
+    vusDansFichier.set(cle, ligneNum);
+    valides.push({ ligne: ligneNum, code, x, y, z, precisionCm, methode });
+  }
+
+  return { valides, erreurs };
+}
+
+return { IMPORT_POINTS_MAX: IMPORT_POINTS_MAX, analyserFichierPoints: analyserFichierPoints };
 })();
 
 __toponetModules["local-store"] = (function () {
@@ -3174,6 +3380,7 @@ __toponetModules["app"] = (function () {
 const { esc, initials, fullName, isValidEmail, timeAgo, formatDate, truncate, parseDecimal, formatDecimal } = __toponetModules["utils"];
 const { createStore } = __toponetModules["store"];
 const { calculerNivellement, wgs84ToUtm, utmToWgs84, changerFuseau, UTM_ZONES } = __toponetModules["topo"];
+const { analyserFichierPoints, IMPORT_POINTS_MAX } = __toponetModules["import-points"];
 // ---------------------------------------------------------------- constantes
 
 const ROLE_LABELS = {
@@ -3237,6 +3444,7 @@ const ICON = {
   alert: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>',
   calc: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h.01M8 15h2M12 15h2M16 15h.01"/></svg>',
   route: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/></svg>',
+  upload: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4l4 4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
 };
 
 // ---------------------------------------------------------------- état
@@ -3317,6 +3525,7 @@ const state = {
   projectTab: 'infos',
   projectPanel: null,
   pointDraft: emptyPointDraft(),
+  importPoints: null,
   cheminementDraft: emptyCheminementDraft(),
   openTravailId: null,
   lastResultat: null,
@@ -3464,6 +3673,7 @@ function handleAuth(user) {
     state.projectTab = 'infos';
     state.projectPanel = null;
     state.pointDraft = emptyPointDraft();
+    state.importPoints = null;
     state.cheminementDraft = emptyCheminementDraft();
     state.openTravailId = null;
     state.lastResultat = null;
@@ -4772,7 +4982,10 @@ function renderProjectPoints(projet, points) {
         <h2>Points connus (${points.length})</h2>
         <p class="muted small">Tout nouveau point est créé « Non vérifié » et doit être contrôlé par un autre membre que son auteur.</p>
       </div>
-      <button type="button" class="btn btn-primary btn-sm" data-action="toggle-project-panel" data-panel="point">${icon(panel ? 'close' : 'plus')} ${panel ? 'Fermer' : 'Ajouter un point'}</button>
+      <div class="row gap-6 wrap">
+        <button type="button" class="btn btn-soft btn-sm" data-action="toggle-project-panel" data-panel="import">${icon(state.projectPanel === 'import' ? 'close' : 'upload')} ${state.projectPanel === 'import' ? 'Fermer' : 'Importer un fichier'}</button>
+        <button type="button" class="btn btn-primary btn-sm" data-action="toggle-project-panel" data-panel="point">${icon(panel ? 'close' : 'plus')} ${panel ? 'Fermer' : 'Ajouter un point'}</button>
+      </div>
     </div>
     ${panel ? `
     <form id="point-form" class="form topo-subform" novalidate>
@@ -4790,6 +5003,7 @@ function renderProjectPoints(projet, points) {
         <button class="btn btn-ghost" type="button" data-action="toggle-project-panel" data-panel="point">Annuler</button>
       </div>
     </form>` : ''}
+    ${state.projectPanel === 'import' ? renderImportPointsForm(projet, points) : ''}
   </section>
 
   ${points.length ? `
@@ -4828,6 +5042,65 @@ function renderProjectPoints(projet, points) {
       </tbody>
     </table>
   </div>` : renderEmpty('Aucun point connu', 'Ajoutez au moins un point (deux pour un cheminement encadré) avec ses coordonnées X, Y et Z.')}`;
+}
+
+function renderImportPointsForm(projet, points) {
+  const imp = state.importPoints;
+  const apercu = imp && !imp.termine ? imp.valides.slice(0, 100) : [];
+  const erreursAffichees = imp ? imp.erreurs.slice(0, 30) : [];
+  return `
+    <form id="import-points-form" class="form topo-subform" novalidate>
+      <div>
+        <h3>Importer des points depuis un fichier</h3>
+        <p class="muted small">Fichier CSV ou TXT : une ligne par point — <strong>code, X, Y, Z</strong>, puis précision (cm) et méthode facultatives.
+        Séparateurs acceptés : virgule, point-virgule ou tabulation ; virgule décimale acceptée ; en-tête facultatif
+        (ex. <span class="mono">code;X;Y;Z;precision;methode</span>). Les lignes commençant par « # » sont ignorées.
+        Maximum ${IMPORT_POINTS_MAX} points par import, fichier de 2 Mo maximum. Les points importés sont créés « Non vérifié ».</p>
+      </div>
+      <label class="field"><span>Fichier de points *</span>
+        <input id="import-points-file" type="file" accept=".csv,.txt,text/csv,text/plain" />
+      </label>
+      ${imp ? `
+      <p class="muted small"><strong>${esc(imp.nomFichier)}</strong> —
+        ${imp.termine
+          ? `${imp.importes} point${imp.importes > 1 ? 's' : ''} importé${imp.importes > 1 ? 's' : ''}.`
+          : `${imp.valides.length} point${imp.valides.length > 1 ? 's' : ''} prêt${imp.valides.length > 1 ? 's' : ''} à importer.`}
+        ${imp.erreurs.length ? `${imp.erreurs.length} ligne${imp.erreurs.length > 1 ? 's' : ''} non retenue${imp.erreurs.length > 1 ? 's' : ''}.` : ''}</p>
+      ${imp.termine && imp.importes ? `<div class="alert alert-ok">Import terminé : ${imp.importes} point${imp.importes > 1 ? 's' : ''} ajouté${imp.importes > 1 ? 's' : ''} au projet « ${esc(projet.nom)} ».</div>` : ''}
+      ${apercu.length ? `
+      <div class="table-wrap topo-import-preview">
+        <table class="table topo-import-table">
+          <thead><tr><th>Ligne</th><th>Code</th><th class="right">X (m)</th><th class="right">Y (m)</th><th class="right">Z (m)</th><th>Précision</th><th>Méthode</th></tr></thead>
+          <tbody>
+            ${apercu.map((p) => `
+            <tr>
+              <td class="mono">${p.ligne}</td>
+              <td><strong>${esc(p.code)}</strong></td>
+              <td class="right mono">${formatDecimal(p.x, 3)}</td>
+              <td class="right mono">${formatDecimal(p.y, 3)}</td>
+              <td class="right mono">${formatDecimal(p.z, 3)}</td>
+              <td class="mono">${p.precisionCm !== null && p.precisionCm !== undefined ? `${formatDecimal(p.precisionCm, 2)} cm` : '—'}</td>
+              <td class="muted small">${esc(p.methode || '—')}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      ${imp.valides.length > apercu.length ? `<p class="muted small">… et ${imp.valides.length - apercu.length} autres points.</p>` : ''}` : ''}
+      ${imp.erreurs.length ? `
+      <div class="alert alert-warn topo-import-errors">
+        <strong>Lignes non retenues (${imp.erreurs.length}) :</strong>
+        <ul>
+          ${erreursAffichees.map((e) => `<li>Ligne ${e.ligne} : ${esc(e.message)}</li>`).join('')}
+        </ul>
+        ${imp.erreurs.length > erreursAffichees.length ? `<p class="small">… et ${imp.erreurs.length - erreursAffichees.length} autres lignes.</p>` : ''}
+      </div>` : ''}
+      <div class="row gap-8 wrap">
+        ${imp.termine
+          ? `<button class="btn btn-primary" type="button" data-action="cancel-import-points">${icon('check')} Terminé</button>`
+          : `<button class="btn btn-primary" type="submit" ${!imp.valides.length || imp.busy ? 'disabled' : ''}>${icon('upload')} ${imp.busy ? 'Import en cours…' : `Importer ${imp.valides.length} point${imp.valides.length > 1 ? 's' : ''}`}</button>
+             <button class="btn btn-ghost" type="button" data-action="cancel-import-points" ${imp.busy ? 'disabled' : ''}>Annuler</button>`}
+      </div>` : ''}
+    </form>`;
 }
 
 function renderProjectTravaux(projet, points, travaux) {
@@ -5273,6 +5546,7 @@ async function routeClick(action, el) {
       state.projectTab = 'infos';
       state.projectPanel = null;
       state.pointDraft = emptyPointDraft();
+      state.importPoints = null;
       state.cheminementDraft = emptyCheminementDraft();
       state.openTravailId = null;
       state.lastResultat = null;
@@ -5298,10 +5572,17 @@ async function routeClick(action, el) {
       const panel = el.dataset.panel;
       state.projectPanel = state.projectPanel === panel ? null : panel;
       if (panel === 'point') state.pointDraft = emptyPointDraft();
+      if (panel === 'import') state.importPoints = null;
       if (panel === 'cheminement') state.cheminementDraft = emptyCheminementDraft();
       render();
       break;
     }
+
+    case 'cancel-import-points':
+      state.importPoints = null;
+      state.projectPanel = null;
+      render();
+      break;
 
     case 'add-observation': {
       const obs = state.cheminementDraft.observations;
@@ -5524,7 +5805,37 @@ document.addEventListener('change', (event) => {
   if (t.id === 'cheminement-arrivee') {
     state.cheminementDraft.pointArriveeId = t.value;
   }
+  if (t.id === 'import-points-file') {
+    lireFichierImport(t).catch((err) => {
+      console.error(err);
+      toast((err && err.message) || 'Lecture du fichier impossible.', 'error');
+    });
+  }
 });
+
+async function lireFichierImport(input) {
+  const file = input && input.files && input.files[0] ? input.files[0] : null;
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) {
+    input.value = '';
+    toast('Fichier trop volumineux : 2 Mo maximum.', 'error');
+    return;
+  }
+  const texte = await file.text();
+  const codes = state.activeProjectId
+    ? pointsOfProject(state.activeProjectId).map((p) => p.code)
+    : [];
+  const res = analyserFichierPoints(texte, codes);
+  state.importPoints = {
+    nomFichier: file.name,
+    valides: res.valides,
+    erreurs: res.erreurs,
+    termine: false,
+    importes: 0,
+    busy: false,
+  };
+  render();
+}
 
 function updateComposerMeta(textarea) {
   const value = textarea ? textarea.value : state.composer.contenu;
@@ -5707,6 +6018,43 @@ async function handleSubmit(form) {
         state.projectPanel = null;
       }
       toast('Projet créé.', 'success');
+      render();
+      return;
+    }
+
+    case 'import-points-form': {
+      const projetId = state.activeProjectId;
+      const imp = state.importPoints;
+      if (!projetId || !imp || imp.termine || imp.busy || !imp.valides.length) return;
+      imp.busy = true;
+      render();
+      let importes = 0;
+      const echecs = [];
+      for (const p of imp.valides) {
+        try {
+          await store.addPoint({
+            projetId,
+            code: p.code,
+            x: p.x,
+            y: p.y,
+            z: p.z,
+            precisionCm: p.precisionCm,
+            methode: p.methode,
+          });
+          importes += 1;
+        } catch (err) {
+          echecs.push({ ligne: p.ligne, message: (err && err.message) || 'Enregistrement impossible.' });
+        }
+      }
+      imp.busy = false;
+      imp.termine = true;
+      imp.importes = importes;
+      imp.erreurs = [...imp.erreurs, ...echecs];
+      imp.valides = [];
+      toast(
+        importes ? `${importes} point${importes > 1 ? 's' : ''} importé${importes > 1 ? 's' : ''}.` : 'Aucun point importé.',
+        importes ? 'success' : 'info',
+      );
       render();
       return;
     }
