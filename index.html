@@ -1733,6 +1733,527 @@ function analyserFichierPoints(texte, codesExistants = []) {
 return { IMPORT_POINTS_MAX: IMPORT_POINTS_MAX, analyserFichierPoints: analyserFichierPoints };
 })();
 
+__toponetModules["rapport-pdf"] = (function () {
+"use strict";
+// Rapport PDF d'un cheminement calcule (portage du generateur Flutter
+// apps/mobile/lib/services/generateur_rapport_pdf.dart).
+// Aucun recalcul : toutes les valeurs proviennent du dernier resultat
+// enregistre. PDF 1.4 genere directement (polices Type1 standard
+// Helvetica / Helvetica-Bold / Courier, texte Latin-1), sans dependance.
+
+const PAGE_W = 595;
+const PAGE_H = 842;
+const MARG = 36;
+const X0 = MARG;
+const X1 = PAGE_W - MARG;
+const LARGEUR = X1 - X0;
+const Y_HAUT = PAGE_H - MARG;
+const Y_BAS = 54; // limite basse du contenu (pied de page a 32-42)
+
+const COULEURS = {
+  bleu: [0x1b / 255, 0x36 / 255, 0x5d / 255],
+  bleuClair: [0xe8 / 255, 0xee / 255, 0xf6 / 255],
+  grisTexte: [0x33 / 255, 0x3f / 255, 0x4f / 255],
+  grisDoux: [0x5b / 255, 0x67 / 255, 0x78 / 255],
+  grisBord: [0xc9 / 255, 0xd2 / 255, 0xde / 255],
+  grisFond: [0xf4 / 255, 0xf6 / 255, 0xf9 / 255],
+  vertFond: [0xe3 / 255, 0xf3 / 255, 0xe8 / 255],
+  vertBord: [0x2e / 255, 0x7d / 255, 0x4f / 255],
+  rougeFond: [0xfb / 255, 0xe9 / 255, 0xe7 / 255],
+  rougeBord: [0xb3 / 255, 0x26 / 255, 0x1e / 255],
+  blanc: [1, 1, 1],
+  bandeauSous: [0xd6 / 255, 0xe2 / 255, 0xf0 / 255],
+};
+
+// Les polices Type1 standard sont limitees a Latin-1 : on ramene la
+// typographie francaise vers des caracteres compatibles (comme en Flutter).
+const REMPLACEMENTS = {
+  '’': "'", '‘': "'", '‚': "'", '‛': "'",
+  '“': '"', '”': '"',
+  '–': '-', '—': '-', '−': '-', '­': '-',
+  '…': '...', '→': '->', '←': '<-', '↔': '<->',
+  '•': '·', '≤': '<=', '≥': '>=',
+  'œ': 'oe', 'Œ': 'OE', '€': 'EUR', '™': 'TM',
+  '′': "'", '″': '"', ' ': ' ', ' ': ' ', ' ': ' ',
+};
+
+function latin1(texte) {
+  let sortie = '';
+  for (const caractere of String(texte ?? '')) {
+    const remplace = REMPLACEMENTS[caractere];
+    if (remplace !== undefined) sortie += remplace;
+    else if (caractere.codePointAt(0) <= 0xff) sortie += caractere;
+    else sortie += '?';
+  }
+  return sortie;
+}
+
+/** Chaine litterale PDF : echappe \ ( ) et les caracteres de controle. */
+function echapperPdf(texte) {
+  return latin1(texte)
+    .replace(/\\/g, '\\\\')
+    .replace(/\(/g, '\\(')
+    .replace(/\)/g, '\\)')
+    .replace(/[\r\n]/g, ' ');
+}
+
+/** Nombre a la francaise sans zeros inutiles (equivalent formaterDecimal Dart). */
+function fmtNombre(valeur, decimales = 3) {
+  const n = Number(valeur);
+  if (!Number.isFinite(n)) return '-';
+  let t = n.toFixed(decimales);
+  if (t.includes('.')) {
+    t = t.replace(/0+$/, '');
+    if (t.endsWith('.')) t = t.slice(0, -1);
+  }
+  if (t === '-0') t = '0';
+  return t.replace('.', ',');
+}
+
+function deux(n) { return String(n).padStart(2, '0'); }
+
+/** jj/mm/aaaa a hh:mm (equivalent formaterDateHeure Dart). */
+function fmtDateHeure(valeur) {
+  const d = valeur instanceof Date ? valeur : new Date(valeur);
+  if (Number.isNaN(d.getTime())) return '-';
+  return `${deux(d.getDate())}/${deux(d.getMonth() + 1)}/${d.getFullYear()} à ${deux(d.getHours())}:${deux(d.getMinutes())}`;
+}
+
+function libelleRapport(rapport) {
+  if (rapport === null || rapport === undefined || !Number.isFinite(Number(rapport))) {
+    return 'Fermeture nulle';
+  }
+  return `1 / ${fmtNombre(rapport, 0)}`;
+}
+
+/** Largeur approximee d'un texte en points (metriques Helvetica standard). */
+function largeurTexte(texte, police, taille) {
+  const s = latin1(texte);
+  if (police === 3) return s.length * taille * 0.6; // Courier : chasse fixe
+  let largeur = 0;
+  for (const c of s) {
+    let avance;
+    if (c === ' ') avance = 278;
+    else if (c >= '0' && c <= '9') avance = 556;
+    else if (c === 'i' || c === 'l' || c === 'j' || c === 'I') avance = 278;
+    else if (c === 'f' || c === 't' || c === 'r' || c === '.' || c === ',') avance = 333;
+    else if (c === 'm' || c === 'W') avance = 889;
+    else if (c === 'w' || c === 'M') avance = 722;
+    else if (c >= 'A' && c <= 'Z') avance = 667;
+    else if (c === "'" || c === '(' || c === ')') avance = 333;
+    else avance = 556;
+    largeur += avance;
+  }
+  return (largeur / 1000) * taille;
+}
+
+function decouperEnLignes(texte, largeurMax, police, taille) {
+  const mots = latin1(texte).split(/\s+/).filter(Boolean);
+  const lignes = [];
+  let courante = '';
+  for (const mot of mots) {
+    const propose = courante ? `${courante} ${mot}` : mot;
+    if (largeurTexte(propose, police, taille) <= largeurMax || !courante) {
+      courante = propose;
+    } else {
+      lignes.push(courante);
+      courante = mot;
+    }
+    // Mot unique plus large que la colonne : decoupe brutale par caracteres.
+    while (largeurTexte(courante, police, taille) > largeurMax && courante.length > 1) {
+      let coupe = courante.length;
+      while (coupe > 1 && largeurTexte(courante.slice(0, coupe), police, taille) > largeurMax) coupe -= 1;
+      lignes.push(courante.slice(0, coupe));
+      courante = courante.slice(coupe);
+    }
+  }
+  if (courante) lignes.push(courante);
+  return lignes.length ? lignes : [''];
+}
+
+/** Nom de fichier propose pour le rapport d'un travail. */
+function nomFichierRapport(nomTravail) {
+  const propre = String(nomTravail ?? 'cheminement')
+    .replace(/[/\\:*?"<>|]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return `Rapport - ${propre || 'cheminement'}.pdf`;
+}
+
+/**
+ * Construit le rapport PDF complet d'un cheminement.
+ * @param {object} d donnees : { projet, travail, resultat, depart, arrivee,
+ *   auteurLibelle, genereLe, fuseauLibelle, referenceZLibelle, sensAnglesLibelle }
+ * @returns {Uint8Array} octets du fichier PDF
+ */
+function genererRapportPdf(d) {
+  const p = d.projet || {};
+  const t = d.travail || {};
+  const r = d.resultat || {};
+  const stations = Array.isArray(r.stations) ? r.stations : [];
+  const observations = Array.isArray(t.observations) ? t.observations : [];
+  const conforme = Boolean(r.conforme);
+  const genereLeTexte = fmtDateHeure(d.genereLe || new Date());
+
+  let pages = [];
+  let ops = [];
+  let y = Y_HAUT;
+
+  const nouvellePage = () => {
+    pages.push(ops.join('\n'));
+    ops = [];
+    y = Y_HAUT;
+  };
+  const rgb = (c) => `${c[0].toFixed(3)} ${c[1].toFixed(3)} ${c[2].toFixed(3)}`;
+  const rect = (x, bas, w, h, remplissage, bordure, epaisseur = 0.5) => {
+    let chaine = '';
+    if (remplissage) chaine += `${rgb(remplissage)} rg\n`;
+    if (bordure) chaine += `${rgb(bordure)} RG ${epaisseur} w\n`;
+    chaine += `${x.toFixed(2)} ${bas.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re `;
+    chaine += remplissage && bordure ? 'B' : remplissage ? 'f' : 'S';
+    ops.push(chaine);
+  };
+  const texte = (str, x, baseline, police, taille, couleur, alignement = 'gauche') => {
+    let xx = x;
+    if (alignement === 'droite') xx -= largeurTexte(str, police, taille);
+    else if (alignement === 'centre') xx -= largeurTexte(str, police, taille) / 2;
+    ops.push(`${rgb(couleur)} rg\nBT /F${police} ${taille} Tf ${xx.toFixed(2)} ${baseline.toFixed(2)} Td (${echapperPdf(str)}) Tj ET`);
+  };
+  const assurerPlace = (hauteur) => {
+    if (y - hauteur < Y_BAS) nouvellePage();
+  };
+
+  // ---------------------------------------------------------- bandeau
+  const sousTitre = `${p.nom ?? ''} · ${t.nom ?? ''}`;
+  const lignesSousTitre = decouperEnLignes(sousTitre, 315, 1, 9.5);
+  const hauteurBandeau = 62 + lignesSousTitre.length * 12;
+  assurerPlace(hauteurBandeau);
+  rect(X0, y - hauteurBandeau, LARGEUR, hauteurBandeau, COULEURS.bleu, null);
+  texte('Topo Net', X0 + 16, y - 28, 2, 20, COULEURS.blanc);
+  texte('Rapport de cheminement', X0 + 16, y - 47, 1, 13, COULEURS.blanc);
+  lignesSousTitre.forEach((lig, i) => {
+    texte(lig, X0 + 16, y - 62 - i * 12, 1, 9.5, COULEURS.bandeauSous);
+  });
+  texte('Généré hors ligne le', X1 - 16, y - 20, 1, 8, COULEURS.bandeauSous, 'droite');
+  texte(genereLeTexte, X1 - 16, y - 33, 2, 9, COULEURS.blanc, 'droite');
+  texte('Moteur de calcul TopoNet', X1 - 16, y - 47, 1, 8, COULEURS.bandeauSous, 'droite');
+  y -= hauteurBandeau + 2;
+
+  // ---------------------------------------------------------- titre de section
+  const titreSection = (titre, badge = null) => {
+    assurerPlace(34);
+    y -= 16;
+    const base = y - 11;
+    rect(X0, y - 14, 4, 14, COULEURS.bleu, null);
+    texte(titre, X0 + 10, base, 2, 12, COULEURS.bleu);
+    if (badge) {
+      const fond = conforme ? COULEURS.vertFond : COULEURS.rougeFond;
+      const bord = conforme ? COULEURS.vertBord : COULEURS.rougeBord;
+      const larg = largeurTexte(badge, 2, 8.5) + 16;
+      rect(X1 - larg, y - 14, larg, 16, fond, bord, 0.7);
+      texte(badge, X1 - larg / 2, y - 9, 2, 8.5, bord, 'centre');
+    }
+    y -= 22;
+  };
+
+  const paragrapheAide = (contenu) => {
+    const lignes = decouperEnLignes(contenu, LARGEUR, 1, 8.5);
+    assurerPlace(lignes.length * 11 + 8);
+    for (const lig of lignes) {
+      y -= 10;
+      texte(lig, X0, y, 1, 8.5, COULEURS.grisDoux);
+    }
+    y -= 5;
+  };
+
+  // ---------------------------------------------------------- tableau d'informations
+  const tableauInfos = (lignesInfos) => {
+    const largEtic = (LARGEUR * 2) / 5;
+    for (const [etiquette, valeur] of lignesInfos) {
+      const lignesVal = decouperEnLignes(String(valeur ?? ''), LARGEUR - largEtic - 12, 1, 8.5);
+      const hauteur = Math.max(16, lignesVal.length * 11 + 8);
+      assurerPlace(hauteur + 2);
+      const bas = y - hauteur;
+      rect(X0, bas, largEtic, hauteur, COULEURS.grisFond, null);
+      rect(X0, bas, LARGEUR, hauteur, null, COULEURS.grisBord, 0.5);
+      rect(X0 + largEtic, bas, 0.5, hauteur, COULEURS.grisBord, null);
+      texte(etiquette, X0 + 6, bas + hauteur - 11, 1, 8.5, COULEURS.grisDoux);
+      lignesVal.forEach((lig, i) => {
+        texte(lig, X0 + largEtic + 6, bas + hauteur - 11 - i * 11, 1, 8.5, COULEURS.grisTexte);
+      });
+      y = bas;
+    }
+  };
+
+  // ---------------------------------------------------------- tableau de donnees
+  const tableauDonnees = (entetes, lignes, proportions, alignements, tailleCellule = 8.5) => {
+    const totalFlex = proportions.reduce((s, v) => s + v, 0);
+    const largeurs = proportions.map((v) => (LARGEUR * v) / totalFlex);
+    const hauteurEntete = 18;
+    const hauteurLigne = 15;
+    const dessinerEntete = () => {
+      rect(X0, y - hauteurEntete, LARGEUR, hauteurEntete, COULEURS.bleu, null);
+      let cx = X0;
+      entetes.forEach((ent, i) => {
+        const al = alignements[i];
+        const tx = al === 'droite' ? cx + largeurs[i] - 5 : al === 'centre' ? cx + largeurs[i] / 2 : cx + 5;
+        texte(ent, tx, y - 12, 2, Math.min(8, tailleCellule), COULEURS.blanc, al === 'centre' ? 'centre' : al);
+        cx += largeurs[i];
+      });
+      y -= hauteurEntete;
+    };
+    assurerPlace(hauteurEntete + hauteurLigne);
+    dessinerEntete();
+    lignes.forEach((ligne, indexRang) => {
+      if (y - hauteurLigne < Y_BAS) {
+        nouvellePage();
+        dessinerEntete();
+      }
+      const bas = y - hauteurLigne;
+      if (indexRang % 2 === 1) rect(X0, bas, LARGEUR, hauteurLigne, COULEURS.grisFond, null);
+      rect(X0, bas, LARGEUR, 0.5, COULEURS.grisBord, null);
+      let cx = X0;
+      ligne.forEach((cellule, i) => {
+        if (i > 0) rect(cx, bas, 0.5, hauteurLigne, COULEURS.grisBord, null);
+        const al = alignements[i];
+        const tx = al === 'droite' ? cx + largeurs[i] - 5 : al === 'centre' ? cx + largeurs[i] / 2 : cx + 5;
+        texte(String(cellule ?? '-'), tx, bas + 5, 1, tailleCellule, COULEURS.grisTexte, al === 'centre' ? 'centre' : al);
+        cx += largeurs[i];
+      });
+      rect(X1 - 0.5, bas, 0.5, hauteurLigne, COULEURS.grisBord, null);
+      y = bas;
+    });
+    rect(X0, y, LARGEUR, 0.5, COULEURS.grisBord, null);
+  };
+
+  // ---------------------------------------------------------- lignes de contenu
+  const pointTexte = (pt) => (pt
+    ? `${pt.code} - X ${fmtNombre(pt.x)} m · Y ${fmtNombre(pt.y)} m · Z ${fmtNombre(pt.z)} m`
+    : '-');
+  const z0Texte = (p.referenceZ === 'relatif' && p.zReference !== null && p.zReference !== undefined)
+    ? ` · Z0 = ${fmtNombre(p.zReference)} m` : '';
+  const lignesRepere = [
+    ['Projet', p.nom ?? '-'],
+    ...(d.auteurLibelle ? [['Rapport établi par', d.auteurLibelle]] : []),
+    ['Repère plan', `${d.fuseauLibelle || `UTM ${p.fuseauUtm}N WGS84`} · X = Est, Y = Nord, gisement depuis le Nord vers l'Est`],
+    ['Référence Z', `${d.referenceZLibelle || p.referenceZ || '-'}${z0Texte}`],
+    ['Unités', 'Angles en grades (400 g = 360°), distances et coordonnées en mètres'],
+    ['Travail', t.nom ?? '-'],
+    ['Type', t.type === 'encadre' ? 'Encadré (A -> B connus)' : 'Fermé (boucle)'],
+    ['Sens des angles', d.sensAnglesLibelle || t.sensAngles || '-'],
+    ['Gisement initial', `${fmtNombre(t.gisementInitialG)} grades`],
+    ['Point de départ', d.depart ? pointTexte(d.depart) : 'Aucun - origine (0, 0)'],
+    ...(t.type === 'encadre'
+      ? [['Point d\'arrivée', d.arrivee ? pointTexte(d.arrivee) : '-']]
+      : [['Point de fermeture', 'Boucle - retour au point de départ (X0, Y0)']]),
+    ['Tolérance du travail', `${fmtNombre(t.toleranceCm)} cm · 1 / ${fmtNombre(t.toleranceRelativeDenominateur, 0)}`],
+    ['Travail créé le', fmtDateHeure(t.createdAt)],
+  ];
+
+  const lignesResultat = [
+    ['fX (Est)', `${fmtNombre(r.fx, 4)} m`],
+    ['fY (Nord)', `${fmtNombre(r.fy, 4)} m`],
+    ['Fermeture f', `${fmtNombre(r.fermetureM, 4)} m`],
+    ['Tolérance applicable', `${fmtNombre(r.toleranceM, 4)} m`],
+    ['Somme des distances', `${fmtNombre(r.sommeDistances)} m`],
+    ['Rapport de fermeture', libelleRapport(r.rapportFermeture)],
+    ['Statut', conforme ? 'Conforme' : 'Hors tolérance'],
+    ['Calcul enregistré le', fmtDateHeure(r.calculeLe)],
+  ];
+
+  // Appariement observations / stations compensees par nom de station (ordre).
+  const parStation = new Map();
+  for (const s of stations) {
+    if (!parStation.has(s.station)) parStation.set(s.station, []);
+    parStation.get(s.station).push(s);
+  }
+  const compteurStation = new Map();
+  const lignesObservations = observations.map((o, i) => {
+    let s = null;
+    const candidates = parStation.get(o.station);
+    if (candidates && candidates.length) {
+      const rang = compteurStation.get(o.station) || 0;
+      if (rang < candidates.length) s = candidates[rang];
+      compteurStation.set(o.station, rang + 1);
+    }
+    return [
+      `${i + 1}`, String(o.station ?? '-'), fmtNombre(o.angleG), fmtNombre(o.distanceM),
+      s ? fmtNombre(s.gisementG) : '-', s ? fmtNombre(s.dx) : '-', s ? fmtNombre(s.dy) : '-',
+    ];
+  });
+
+  const lignesStations = stations.map((s, i) => [
+    `${i + 1}. ${s.station}`, fmtNombre(s.gisementG), fmtNombre(s.angleG), fmtNombre(s.distanceM),
+    fmtNombre(s.correctionX, 4), fmtNombre(s.correctionY, 4), fmtNombre(s.xCompense), fmtNombre(s.yCompense),
+  ]);
+
+  const encadre = t.type === 'encadre';
+  const groupesFormules = [
+    [
+      'Gisements (angles en grades, 400 g = tour) :',
+      [
+        'G_i = G_(i-1) + A_i (angles à droite)   ou   G_i = G_(i-1) - A_i (angles à gauche), modulo 400 g',
+        `Avec G_0 = gisement initial = ${fmtNombre(t.gisementInitialG)} grades et A_i = angle observé à la station i.`,
+      ],
+    ],
+    [
+      'Projection des distances (X = Est, Y = Nord) :',
+      ['dX_i = D_i * sin(G_i * pi / 200)      dY_i = D_i * cos(G_i * pi / 200)'],
+    ],
+    [
+      encadre ? 'Fermeture (cheminement encadré A -> B) :' : 'Fermeture (cheminement fermé, boucle) :',
+      encadre
+        ? [
+            'fX = somme(dX) - (X_B - X_A)      fY = somme(dY) - (Y_B - Y_A)',
+            "Avec A = point de départ, B = point d'arrivée connus du projet.",
+          ]
+        : [
+            'Le point de fermeture est le point de départ : X_B = X_A, Y_B = Y_A.',
+            'fX = somme(dX)      fY = somme(dY)',
+          ],
+    ],
+    [
+      'Tolérance, fermeture et rapport :',
+      [
+        'f = racine(fX^2 + fY^2)',
+        `Tolérance = min( ${fmtNombre(t.toleranceCm)} cm / 100 ; somme(D) / ${t.toleranceRelativeDenominateur} )`,
+        'Rapport de fermeture = somme(D) / f      (si f = 0 : fermeture nulle)',
+        'Conformité : f <= Tolérance',
+      ],
+    ],
+    [
+      'Compensation de Bowditch (proportionnelle aux distances) :',
+      [
+        'vX_i = -fX * D_i / somme(D)      vY_i = -fY * D_i / somme(D)',
+        "X'_i = X_0 + somme_{k=1..i}(dX_k + vX_k)      Y'_i = Y_0 + somme_{k=1..i}(dY_k + vY_k)",
+      ],
+    ],
+  ];
+
+  // ---------------------------------------------------------- composition
+  titreSection('1. Repère, projet et travail');
+  tableauInfos(lignesRepere);
+
+  titreSection('2. Observations brutes');
+  paragrapheAide('Angles en grades, distances en mètres. Les gisements et écarts sont ceux du dernier calcul enregistré.');
+  tableauDonnees(
+    ['N°', 'Station', 'Angle (g)', 'Distance (m)', 'Gisement (g)', 'dX (m)', 'dY (m)'],
+    lignesObservations,
+    [0.55, 1.5, 1.05, 1.1, 1.15, 1.05, 1.05],
+    ['centre', 'gauche', 'droite', 'droite', 'droite', 'droite', 'droite'],
+    8.5,
+  );
+
+  titreSection('3. Formules et critères appliqués');
+  for (const [titre, formules] of groupesFormules) {
+    const hauteurBloc = formules.length * 11 + 10;
+    assurerPlace(14 + hauteurBloc + 6);
+    y -= 11;
+    texte(titre, X0, y, 2, 8.5, COULEURS.grisTexte);
+    y -= 4;
+    const hautBloc = y;
+    const basBloc = hautBloc - hauteurBloc;
+    rect(X0, basBloc, LARGEUR, hauteurBloc, COULEURS.bleuClair, null);
+    formules.forEach((formule, i) => {
+      texte(formule, X0 + 8, hautBloc - 13 - i * 11, 3, 8, COULEURS.grisTexte);
+    });
+    y = basBloc - 7;
+  }
+
+  titreSection('4. Résultat du calcul', conforme ? 'Conforme' : 'Hors tolérance');
+  tableauInfos(lignesResultat);
+  y -= 6;
+  {
+    const message = conforme
+      ? 'Fermeture conforme à la tolérance du projet.'
+      : 'Hors tolérance : la compensation est fournie à titre indicatif et ne doit pas être validée sans nouveau relevé.';
+    const lignes = decouperEnLignes(message, LARGEUR - 20, 2, 8.5);
+    const hauteur = lignes.length * 11 + 14;
+    assurerPlace(hauteur + 2);
+    const bas = y - hauteur;
+    rect(X0, bas, LARGEUR, hauteur, conforme ? COULEURS.vertFond : COULEURS.rougeFond, conforme ? COULEURS.vertBord : COULEURS.rougeBord, 0.7);
+    lignes.forEach((lig, i) => {
+      texte(lig, X0 + 10, bas + hauteur - 12 - i * 11, 2, 8.5, conforme ? COULEURS.vertBord : COULEURS.rougeBord);
+    });
+    y = bas;
+  }
+
+  titreSection('5. Stations compensées (Bowditch)');
+  paragrapheAide('Coordonnées issues du dernier calcul enregistré. Corrections vX et vY réparties proportionnellement aux distances.');
+  if (stations.length) {
+    tableauDonnees(
+      ['Station', 'Gisement (g)', 'Angle (g)', 'Distance (m)', 'vX (m)', 'vY (m)', 'X compensé (m)', 'Y compensé (m)'],
+      lignesStations,
+      [1.25, 1, 0.85, 0.95, 0.95, 0.95, 1.2, 1.25],
+      ['gauche', 'droite', 'droite', 'droite', 'droite', 'droite', 'droite', 'droite'],
+      8,
+    );
+  } else {
+    paragrapheAide('Aucune station enregistrée dans ce résultat.');
+  }
+
+  y -= 8;
+  paragrapheAide("Rapport produit hors ligne par TopoNet. Les observations et le résultat sont ceux enregistrés dans le projet au moment de la génération ; chaque nouveau calcul crée un résultat horodaté distinct.");
+
+  nouvellePage();
+
+  // ---------------------------------------------------------- pieds de page
+  const piedGauche = `Topo Net - rapport généré hors ligne le ${genereLeTexte} - aucune valeur inventée`;
+  pages = pages.map((contenu, i) => {
+    const pied = [
+      `${rgb(COULEURS.grisBord)} rg`,
+      `${X0.toFixed(2)} 42 ${LARGEUR.toFixed(2)} 0.5 re f`,
+      `${rgb(COULEURS.grisDoux)} rg`,
+      `BT /F1 7.5 Tf ${X0.toFixed(2)} 32 Td (${echapperPdf(piedGauche)}) Tj ET`,
+      `${rgb(COULEURS.grisDoux)} rg`,
+      `BT /F1 7.5 Tf ${(X1 - largeurTexte(`Page ${i + 1} / ${pages.length}`, 1, 7.5)).toFixed(2)} 32 Td (${echapperPdf(`Page ${i + 1} / ${pages.length}`)}) Tj ET`,
+    ].join('\n');
+    return contenu ? `${contenu}\n${pied}` : pied;
+  });
+
+  // ---------------------------------------------------------- assemblage PDF
+  const objets = [];
+  const ajouter = (corps) => { objets.push(corps); return objets.length; };
+  ajouter('<< /Type /Catalog /Pages 2 0 R >>');
+  const idsPages = pages.map((_, i) => 7 + i * 2);
+  ajouter(`<< /Type /Pages /Kids [${idsPages.map((id) => `${id} 0 R`).join(' ')}] /Count ${pages.length} >>`);
+  ajouter('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  ajouter('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  ajouter('<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>');
+  ajouter(
+    `<< /Title (${echapperPdf(`Rapport de cheminement - ${t.nom ?? ''}`)})`
+    + ` /Author (${echapperPdf('Topo Net')}) /Creator (${echapperPdf('Topo Net')})`
+    + ` /Subject (${echapperPdf(`Rapport de calcul de cheminement - ${p.nom ?? ''}`)}) >>`,
+  );
+  pages.forEach((contenu, i) => {
+    ajouter(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}]`
+      + ` /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ${8 + i * 2} 0 R >>`,
+    );
+    ajouter(`<< /Length ${contenu.length} >>\nstream\n${contenu}\nendstream`);
+  });
+
+  let pdf = `%PDF-1.4\n%${String.fromCharCode(0xe2, 0xe3, 0xcf, 0xd3)}\n`;
+  const positions = [];
+  objets.forEach((corps, i) => {
+    positions.push(pdf.length);
+    pdf += `${i + 1} 0 obj\n${corps}\nendobj\n`;
+  });
+  const positionXref = pdf.length;
+  pdf += `xref\n0 ${objets.length + 1}\n0000000000 65535 f \n`;
+  for (const position of positions) {
+    pdf += `${String(position).padStart(10, '0')} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${objets.length + 1} /Root 1 0 R /Info 6 0 R >>\nstartxref\n${positionXref}\n%%EOF\n`;
+
+  const octets = new Uint8Array(pdf.length);
+  for (let i = 0; i < pdf.length; i += 1) octets[i] = pdf.charCodeAt(i) & 0xff;
+  return octets;
+}
+
+return { nomFichierRapport: nomFichierRapport, genererRapportPdf: genererRapportPdf };
+})();
+
 __toponetModules["local-store"] = (function () {
 "use strict";
 // Mode démo local : toutes les données restent dans le navigateur (localStorage).
@@ -3381,6 +3902,7 @@ const { esc, initials, fullName, isValidEmail, timeAgo, formatDate, truncate, pa
 const { createStore } = __toponetModules["store"];
 const { calculerNivellement, wgs84ToUtm, utmToWgs84, changerFuseau, UTM_ZONES } = __toponetModules["topo"];
 const { analyserFichierPoints, IMPORT_POINTS_MAX } = __toponetModules["import-points"];
+const { genererRapportPdf, nomFichierRapport } = __toponetModules["rapport-pdf"];
 // ---------------------------------------------------------------- constantes
 
 const ROLE_LABELS = {
@@ -3445,6 +3967,7 @@ const ICON = {
   calc: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h.01M8 15h2M12 15h2M16 15h.01"/></svg>',
   route: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/></svg>',
   upload: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4l4 4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
+  doc: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg>',
 };
 
 // ---------------------------------------------------------------- état
@@ -5252,6 +5775,7 @@ function renderTravailDetail(projet, t) {
         <p class="muted small">${esc(TYPE_CHEMINEMENT_LABELS[t.type] || t.type)} · ${esc(SENS_ANGLES_LABELS[t.sensAngles] || t.sensAngles)} · gisement initial ${formatDecimal(t.gisementInitialG, 4)} g${trajet}${calcBy ? ` · calculé par ${esc(fullName(calcBy))} le ${formatDate(res.calculeLe)}` : ''}</p>
       </div>
       <div class="row gap-6 wrap">
+        <button type="button" class="btn btn-sm btn-primary" data-action="rapport-pdf" data-id="${esc(t.id)}">${icon('doc')} Rapport PDF</button>
         <button type="button" class="btn btn-sm btn-soft" data-action="recalc-travail" data-id="${esc(t.id)}">Recalculer</button>
         <button type="button" class="btn btn-sm btn-ghost" data-action="open-travail" data-id="${esc(t.id)}">${icon('close')} Fermer</button>
       </div>
@@ -5618,6 +6142,40 @@ async function routeClick(action, el) {
         if (detail) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
       break;
+
+    case 'rapport-pdf': {
+      const travail = state.data.travaux.find((x) => x.id === id);
+      const projet = travail ? projectById(travail.projetId) : null;
+      const res = travail ? latestResultat(travail.id) : null;
+      if (!travail || !projet || !res) {
+        toast('Aucun résultat calculé : lancez d’abord le calcul.', 'error');
+        break;
+      }
+      const auteur = userById(travail.auteurId);
+      const octets = genererRapportPdf({
+        projet,
+        travail,
+        resultat: res,
+        depart: travail.pointDepartId ? state.data.points.find((p) => p.id === travail.pointDepartId) || null : null,
+        arrivee: travail.pointArriveeId ? state.data.points.find((p) => p.id === travail.pointArriveeId) || null : null,
+        auteurLibelle: auteur ? `${fullName(auteur)} (${roleLabel(auteur.role)})` : null,
+        genereLe: new Date(),
+        fuseauLibelle: FUSEAU_COURT[projet.fuseauUtm] || `UTM ${projet.fuseauUtm}N WGS84`,
+        referenceZLibelle: REF_Z_LABELS[projet.referenceZ] || projet.referenceZ,
+        sensAnglesLibelle: SENS_ANGLES_LABELS[travail.sensAngles] || travail.sensAngles,
+      });
+      const nomFichier = nomFichierRapport(travail.nom);
+      const url = URL.createObjectURL(new Blob([octets], { type: 'application/pdf' }));
+      const lien = document.createElement('a');
+      lien.href = url;
+      lien.download = nomFichier;
+      document.body.appendChild(lien);
+      lien.click();
+      lien.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      toast(`Rapport PDF généré : ${nomFichier}`, 'success');
+      break;
+    }
 
     case 'recalc-travail': {
       const res = await store.recalculerTravail(id);
