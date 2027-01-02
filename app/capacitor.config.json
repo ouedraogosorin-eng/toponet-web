@@ -1,0 +1,9 @@
+{
+  "appId": "app.toponet.mobile",
+  "appName": "TopoNet",
+  "webDir": "www",
+  "backgroundColor": "#10401a",
+  "server": {
+    "androidScheme": "https"
+  }
+}

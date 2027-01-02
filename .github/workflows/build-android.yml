@@ -1,0 +1,78 @@
+# TopoNet — generation automatique de l'application Android (Capacitor)
+#
+# Declenchement : a chaque modification du site (index.html) ou de l'app
+# (app/**) poussee sur la branche main, GitHub Actions compile un APK
+# Android neuf, telechargeable depuis l'onglet "Actions" du depot
+# (artefact "toponet-android-debug-apk").
+#
+# Le contenu de l'application est toujours la derniere version du site :
+# l'etape "Contenu web a jour" copie le index.html autonome de la racine
+# (celui deploye par Vercel) dans app/www/ avant la synchronisation.
+
+name: Build Android APK (Capacitor)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "app/**"
+      - ".github/workflows/build-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compiler l'APK Android
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Recuperer le depot
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Installer Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Installer le SDK Android
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37 build-tools;37.0.0"
+
+      - name: Accepter les licences Android
+        run: yes | sdkmanager --licenses || true
+
+      - name: Contenu web a jour (dernier site deploye)
+        run: cp ../index.html www/index.html
+
+      - name: Installer les dependances Capacitor
+        run: npm ci
+
+      - name: Synchroniser le site dans l'application
+        run: npx cap sync android
+
+      - name: Compiler l'APK de test
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Publier l'APK en artefact telechargeable
+        uses: actions/upload-artifact@v4
+        with:
+          name: toponet-android-debug-apk
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
